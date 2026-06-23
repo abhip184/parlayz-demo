@@ -922,7 +922,7 @@ function DebateRoom({ navigate, category, statement, stance, livekitRoom, oppone
   return (
     <div style={{ paddingTop: 58, paddingLeft: isMobile ? 0 : 220, height: "100vh", background: C.bg, display: "flex", flexDirection: "column" }}>
       <TopNav navigate={safeNavigate} />
-      <Sidebar navigate={safeNavigate} activePage="live" />
+      {!isMobile && <Sidebar navigate={safeNavigate} activePage="live" />}
 
       {/* Opponent-left banner */}
       {opponentLeft && (
