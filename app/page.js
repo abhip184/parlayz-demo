@@ -2,6 +2,17 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 
+function useIsMobile() {
+  const [isMobile, setIsMobile] = useState(false);
+  useEffect(() => {
+    const check = () => setIsMobile(window.innerWidth < 640);
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, []);
+  return isMobile;
+}
+
 // ─── Design Tokens ────────────────────────────────────────────────────────────
 const C = {
   bg: "#0a0a0c",
@@ -85,6 +96,7 @@ function Logo({ size = 28, textSize = 20 }) {
 
 // ─── Top Nav Bar ──────────────────────────────────────────────────────────────
 function TopNav({ navigate }) {
+  const isMobile = useIsMobile();
   return (
     <div style={{
       height: 58, background: C.bgNavbar, borderBottom: `1px solid ${C.border}`,
@@ -92,30 +104,33 @@ function TopNav({ navigate }) {
       position: "fixed", top: 0, left: 0, right: 0, zIndex: 100,
       gap: 16,
     }}>
-      <div style={{ minWidth: 160 }} onClick={() => navigate("categories")} className="clickable">
-        <Logo size={26} textSize={17} />
+      <div style={{ minWidth: isMobile ? "auto" : 160 }} onClick={() => navigate("categories")} className="clickable">
+        <Logo size={26} textSize={isMobile ? 15 : 17} />
       </div>
-      <div style={{ flex: 1, display: "flex", justifyContent: "center" }}>
-        <div style={{
-          display: "flex", alignItems: "center", gap: 10,
-          background: C.bgInput, borderRadius: 8, padding: "8px 14px",
-          border: `1px solid ${C.border}`, width: "min(440px, 100%)",
-        }}>
-          <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke={C.gray} strokeWidth="2">
-            <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
-          </svg>
-          <input placeholder="Search topics, debates, users..." style={{
-            background: "none", border: "none", outline: "none",
-            color: C.grayLight, fontSize: 13, fontFamily: "var(--font-dm-sans), 'DM Sans', sans-serif", width: "100%",
-          }} />
+      {!isMobile && (
+        <div style={{ flex: 1, display: "flex", justifyContent: "center" }}>
+          <div style={{
+            display: "flex", alignItems: "center", gap: 10,
+            background: C.bgInput, borderRadius: 8, padding: "8px 14px",
+            border: `1px solid ${C.border}`, width: "min(440px, 100%)",
+          }}>
+            <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke={C.gray} strokeWidth="2">
+              <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
+            </svg>
+            <input placeholder="Search topics, debates, users..." style={{
+              background: "none", border: "none", outline: "none",
+              color: C.grayLight, fontSize: 13, fontFamily: "var(--font-dm-sans), 'DM Sans', sans-serif", width: "100%",
+            }} />
+          </div>
         </div>
-      </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 120, justifyContent: "flex-end" }}>
+      )}
+      {isMobile && <div style={{ flex: 1 }} />}
+      <div style={{ display: "flex", alignItems: "center", gap: isMobile ? 6 : 10, justifyContent: "flex-end" }}>
         {[
-          <svg key="bell" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke={C.gray} strokeWidth="1.8"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>,
-          <svg key="settings" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke={C.gray} strokeWidth="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>,
-          <svg key="users" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke={C.gray} strokeWidth="1.8"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>,
-        ].map((icon, i) => (
+          !isMobile && <svg key="bell" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke={C.gray} strokeWidth="1.8"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>,
+          !isMobile && <svg key="settings" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke={C.gray} strokeWidth="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>,
+          !isMobile && <svg key="users" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke={C.gray} strokeWidth="1.8"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>,
+        ].filter(Boolean).map((icon, i) => (
           <button key={i} style={{
             background: C.bgInput, border: `1px solid ${C.border}`, borderRadius: 8,
             width: 34, height: 34, display: "flex", alignItems: "center", justifyContent: "center",
@@ -132,6 +147,32 @@ function TopNav({ navigate }) {
   );
 }
 
+// ─── Mobile Bottom Nav ────────────────────────────────────────────────────────
+function MobileBottomNav({ navigate, activePage }) {
+  const items = [
+    { label: "Home", page: "categories", icon: <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg> },
+    { label: "Live", page: "live", icon: <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> },
+  ];
+  return (
+    <div style={{
+      position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 100,
+      background: C.bgSidebar, borderTop: `1px solid ${C.border}`,
+      display: "flex", alignItems: "center", height: 58, paddingBottom: "env(safe-area-inset-bottom)",
+    }}>
+      {items.map(({ label, page, icon }) => (
+        <button key={page} onClick={() => navigate(page)} style={{
+          flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+          gap: 3, background: "none", border: "none", cursor: "pointer", height: "100%",
+          color: activePage === page ? C.purpleLight : C.gray,
+        }}>
+          <span style={{ color: "inherit" }}>{icon}</span>
+          <span style={{ fontSize: 10, fontFamily: "var(--font-dm-sans), 'DM Sans', sans-serif", fontWeight: 600, color: "inherit" }}>{label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 // ─── Left Sidebar ─────────────────────────────────────────────────────────────
 const liveDebates = [
   { name: "AI Ethics Debate", sub: "Technology", viewers: "1.2k" },
@@ -140,6 +181,8 @@ const liveDebates = [
 ];
 
 function Sidebar({ navigate, activePage }) {
+  const isMobile = useIsMobile();
+  if (isMobile) return <MobileBottomNav navigate={navigate} activePage={activePage} />;
   return (
     <div style={{
       width: 220, background: C.bgSidebar, borderRight: `1px solid ${C.border}`,
@@ -394,6 +437,7 @@ const CATEGORIES = [
 
 function CategoriesPage({ navigate }) {
   const [selected, setSelected] = useState(null);
+  const isMobile = useIsMobile();
 
   const handleSelect = (cat) => {
     setSelected(cat.name);
@@ -401,18 +445,18 @@ function CategoriesPage({ navigate }) {
   };
 
   return (
-    <div style={{ paddingTop: 58, paddingLeft: 220, minHeight: "100vh", background: C.bg }}>
+    <div style={{ paddingTop: 58, paddingLeft: isMobile ? 0 : 220, paddingBottom: isMobile ? 70 : 0, minHeight: "100vh", background: C.bg }}>
       <TopNav navigate={navigate} />
       <Sidebar navigate={navigate} activePage="categories" />
-      <div style={{ padding: "36px 32px" }}>
+      <div style={{ padding: isMobile ? "20px 16px" : "36px 32px" }}>
         <h1 style={{
-          color: C.white, fontFamily: "var(--font-outfit), 'Outfit', sans-serif", fontSize: 26, fontWeight: 700,
-          margin: "0 0 28px", animation: "fadeUp 0.5s ease both",
+          color: C.white, fontFamily: "var(--font-outfit), 'Outfit', sans-serif", fontSize: isMobile ? 20 : 26, fontWeight: 700,
+          margin: "0 0 20px", animation: "fadeUp 0.5s ease both",
         }}>
           Choose a Discussion Category
         </h1>
         <div style={{
-          display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14,
+          display: "grid", gridTemplateColumns: "1fr 1fr", gap: isMobile ? 10 : 14,
           animation: "fadeUp 0.5s 0.1s ease both",
         }}>
           {CATEGORIES.map((cat) => (
@@ -486,6 +530,7 @@ const STATEMENTS_BY_CAT = {
 function StatementsPage({ navigate, category = "Technology" }) {
   const [selected, setSelected] = useState(null);
   const [stance, setStance] = useState(null);
+  const isMobile = useIsMobile();
   const statements = STATEMENTS_BY_CAT[category] || STATEMENTS_BY_CAT.Technology;
 
   const handleStance = (s) => {
@@ -494,10 +539,10 @@ function StatementsPage({ navigate, category = "Technology" }) {
   };
 
   return (
-    <div style={{ paddingTop: 58, paddingLeft: 220, minHeight: "100vh", background: C.bg }}>
+    <div style={{ paddingTop: 58, paddingLeft: isMobile ? 0 : 220, paddingBottom: isMobile ? 70 : 0, minHeight: "100vh", background: C.bg }}>
       <TopNav navigate={navigate} />
       <Sidebar navigate={navigate} activePage="live" />
-      <div style={{ padding: "36px 32px" }}>
+      <div style={{ padding: isMobile ? "20px 16px" : "36px 32px" }}>
         <div style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 10, animation: "fadeUp 0.4s ease both" }}>
           <span onClick={() => navigate("categories")} style={{ color: C.gray, fontSize: 13, cursor: "pointer", fontFamily: "var(--font-dm-sans), 'DM Sans', sans-serif" }}>Categories</span>
           <span style={{ color: C.grayDim, fontSize: 13 }}>›</span>
@@ -650,12 +695,13 @@ function MatchmakingPage({ navigate, category, statement, stance, userId, userNa
   };
 
   const isFound = statusMsg === "Match found!";
+  const isMobile = useIsMobile();
 
   return (
-    <div style={{ paddingTop: 58, paddingLeft: 220, minHeight: "100vh", background: C.bg }}>
+    <div style={{ paddingTop: 58, paddingLeft: isMobile ? 0 : 220, paddingBottom: isMobile ? 70 : 0, minHeight: "100vh", background: C.bg }}>
       <TopNav navigate={safeNavigate} />
       <Sidebar navigate={safeNavigate} activePage="live" />
-      <div style={{ padding: "40px 32px", display: "flex", flexDirection: "column", alignItems: "center" }}>
+      <div style={{ padding: isMobile ? "20px 16px" : "40px 32px", display: "flex", flexDirection: "column", alignItems: "center" }}>
 
         <div style={{
           background: C.bgCard, border: `1px solid ${C.border}`, borderRadius: 16,
@@ -733,6 +779,7 @@ function SpeakRipples({ speaking, level, color }) {
           border: `2.5px solid ${color}`,
           animation: "speakRipple 1.4s ease-out infinite",
           animationDelay: `${delay}s`,
+          animationFillMode: "backwards",
           pointerEvents: "none",
         }} />
       ))}
@@ -870,8 +917,10 @@ function DebateRoom({ navigate, category, statement, stance, livekitRoom, oppone
     setMuted(!muted);
   };
 
+  const isMobile = useIsMobile();
+
   return (
-    <div style={{ paddingTop: 58, paddingLeft: 220, height: "100vh", background: C.bg, display: "flex", flexDirection: "column" }}>
+    <div style={{ paddingTop: 58, paddingLeft: isMobile ? 0 : 220, height: "100vh", background: C.bg, display: "flex", flexDirection: "column" }}>
       <TopNav navigate={safeNavigate} />
       <Sidebar navigate={safeNavigate} activePage="live" />
 
@@ -925,7 +974,7 @@ function DebateRoom({ navigate, category, statement, stance, livekitRoom, oppone
       </div>
 
       {/* Main Content */}
-      <div style={{ flex: 1, padding: "24px", display: "flex", gap: 20, overflow: "hidden" }}>
+      <div style={{ flex: 1, padding: isMobile ? "12px" : "24px", display: "flex", flexDirection: isMobile ? "column" : "row", gap: isMobile ? 10 : 20, overflow: isMobile ? "auto" : "hidden" }}>
         {[
           { label: "You", name: "You", stance, isMuted: muted, isYou: true, borderColor: C.purple, speaking: localSpeaking, level: localLevel, isGone: false },
           { label: "Opponent", name: displayOpponent, stance: stance === "Agree" ? "Disagree" : "Agree", isMuted: false, isYou: false, borderColor: opponentLeft ? C.grayDim : C.red, speaking: remoteSpeaking, level: remoteLevel, isGone: opponentLeft },
@@ -1000,38 +1049,55 @@ function DebateRoom({ navigate, category, statement, stance, livekitRoom, oppone
 
       {/* Bottom Control Bar */}
       <div style={{
-        background: C.bgCard, borderTop: `1px solid ${C.border}`,
-        padding: "14px 24px", display: "flex", justifyContent: "space-between", alignItems: "center", flexShrink: 0,
+        background: C.bgCard, borderTop: `1px solid ${C.border}`, flexShrink: 0,
+        padding: isMobile ? "10px 12px" : "14px 24px",
+        display: "flex", flexWrap: isMobile ? "wrap" : "nowrap",
+        justifyContent: isMobile ? "center" : "space-between",
+        alignItems: "center", gap: isMobile ? 8 : 0,
+        paddingBottom: isMobile ? "calc(10px + env(safe-area-inset-bottom))" : "14px",
       }}>
-        <div style={{ display: "flex", gap: 10 }}>
-          <button onClick={() => setHandRaised(!handRaised)} style={{
-            ...s.btn, background: handRaised ? `${C.purple}44` : C.purple, color: C.white, padding: "9px 16px", fontSize: 13, gap: 7,
-          }}>
-            ✋ {handRaised ? "Hand Raised" : "Raise Hand"}
-          </button>
-        </div>
-        <div style={{ display: "flex", gap: 10 }}>
+        {!isMobile && (
+          <div style={{ display: "flex", gap: 10 }}>
+            <button onClick={() => setHandRaised(!handRaised)} style={{
+              ...s.btn, background: handRaised ? `${C.purple}44` : C.purple, color: C.white, padding: "9px 16px", fontSize: 13, gap: 7,
+            }}>
+              ✋ {handRaised ? "Hand Raised" : "Raise Hand"}
+            </button>
+          </div>
+        )}
+        <div style={{ display: "flex", gap: isMobile ? 8 : 10, flexWrap: "wrap", justifyContent: "center" }}>
+          {isMobile && (
+            <button onClick={() => setHandRaised(!handRaised)} style={{
+              ...s.btn, background: handRaised ? `${C.purple}44` : C.purple, color: C.white, padding: "9px 14px", fontSize: 12, gap: 5,
+            }}>
+              ✋ {handRaised ? "Raised" : "Raise"}
+            </button>
+          )}
           <button onClick={toggleMute} style={{
             ...s.btn, background: muted ? `${C.red}22` : C.bgInput, color: muted ? C.red : C.grayLight,
-            border: `1px solid ${muted ? C.red : C.border}`, padding: "9px 16px", fontSize: 13,
+            border: `1px solid ${muted ? C.red : C.border}`, padding: "9px 14px", fontSize: isMobile ? 12 : 13,
           }}>
             {muted ? "🔇 Unmute" : "🎙️ Mute"}
           </button>
-          <button style={{ ...s.btn, background: C.bgInput, color: C.gray, border: `1px solid ${C.border}`, padding: "9px 16px", fontSize: 13, opacity: 0.5, cursor: "not-allowed" }}>
-            📷 Camera
-          </button>
+          {!isMobile && (
+            <button style={{ ...s.btn, background: C.bgInput, color: C.gray, border: `1px solid ${C.border}`, padding: "9px 16px", fontSize: 13, opacity: 0.5, cursor: "not-allowed" }}>
+              📷 Camera
+            </button>
+          )}
           <button onClick={() => setShowEndConfirm(true)} style={{
-            ...s.btn, background: C.red, color: C.white, padding: "9px 16px", fontSize: 13,
+            ...s.btn, background: C.red, color: C.white, padding: "9px 14px", fontSize: isMobile ? 12 : 13,
             boxShadow: `0 0 16px ${C.red}44`,
           }}>
             ✕ End Call
           </button>
-          <button onClick={() => setShowEndConfirm(true)} style={{
-            ...s.btn, background: `${C.purple}22`, color: C.purpleLight, border: `1px solid ${C.purpleBorder}`,
-            padding: "9px 16px", fontSize: 13,
-          }}>
-            ↩ Leave
-          </button>
+          {!isMobile && (
+            <button onClick={() => setShowEndConfirm(true)} style={{
+              ...s.btn, background: `${C.purple}22`, color: C.purpleLight, border: `1px solid ${C.purpleBorder}`,
+              padding: "9px 16px", fontSize: 13,
+            }}>
+              ↩ Leave
+            </button>
+          )}
         </div>
       </div>
 
@@ -1093,11 +1159,13 @@ function RatingPage({ navigate, opponentName }) {
     setError(""); setSubmitted(true);
   };
 
+  const isMobile = useIsMobile();
+
   return (
-    <div style={{ paddingTop: 58, paddingLeft: 220, minHeight: "100vh", background: C.bg }}>
+    <div style={{ paddingTop: 58, paddingLeft: isMobile ? 0 : 220, paddingBottom: isMobile ? 70 : 0, minHeight: "100vh", background: C.bg }}>
       <TopNav navigate={navigate} />
       <Sidebar navigate={navigate} activePage="live" />
-      <div style={{ padding: "40px 32px", display: "flex", justifyContent: "center" }}>
+      <div style={{ padding: isMobile ? "20px 16px" : "40px 32px", display: "flex", justifyContent: "center" }}>
         <div style={{
           background: C.bgCard, border: `1px solid ${C.border}`, borderRadius: 16,
           padding: "36px 32px", width: "min(440px, 100%)", animation: "fadeUp 0.5s ease both",
