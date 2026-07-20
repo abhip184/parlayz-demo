@@ -1,18 +1,22 @@
-import { Outfit, DM_Sans } from "next/font/google";
+import { Outfit, DM_Sans } from 'next/font/google';
+import Providers from '@/components/providers';
+import './globals.css';
 
-const outfit = Outfit({ subsets: ["latin"], weight: ["400", "600", "700", "800"], variable: "--font-outfit" });
-const dmSans = DM_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-dm-sans" });
+const outfit = Outfit({ subsets: ['latin'], weight: ['400', '600', '700', '800'], variable: '--font-outfit' });
+const dmSans = DM_Sans({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-dm-sans' });
 
 export const metadata = {
-  title: "Parleyz — Elevate Perspectives",
-  description: "Live 1v1 debate platform. Pick a statement, take a stance, and debate in real-time.",
+  title:       'Parleyz — Elevate Perspectives',
+  description: 'Live 1v1 debate platform. Pick a statement, take a stance, and debate in real-time.',
 };
 
 export default function RootLayout({ children }) {
   return (
     <html lang="en" className={`${outfit.variable} ${dmSans.variable}`}>
-      <body style={{ margin: 0, background: "#0a0a0c", fontFamily: "var(--font-dm-sans), DM Sans, sans-serif" }}>
-        {children}
+      <body>
+        <Providers>
+          {children}
+        </Providers>
       </body>
     </html>
   );

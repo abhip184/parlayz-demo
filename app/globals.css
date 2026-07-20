@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+/* ════════════════════════════════════════════════════════════════════════════
+   Parleyz Design System — Tailwind 4 theme
+   All custom tokens live here. Reference in components via the generated
+   utility classes (bg-p-bg, text-p-white, font-heading, animate-fade-up, …)
+   ════════════════════════════════════════════════════════════════════════════ */
+
+@theme {
+  /* ── Colors ─────────────────────────────────────────────────────────────── */
+  --color-p-bg:            #0a0a0c;
+  --color-p-card:          #111116;
+  --color-p-card-hover:    #16161e;
+  --color-p-sidebar:       #0d0d11;
+  --color-p-input:         #1a1a22;
+  --color-p-border:        #1f1f2e;
+  --color-p-purple:        #7c3aed;
+  --color-p-purple-light:  #8b5cf6;
+  --color-p-purple-dim:    #4c1d95;
+  --color-p-purple-border: #6d28d9;
+  --color-p-green:         #10b981;
+  --color-p-red:           #ef4444;
+  --color-p-white:         #f8f8ff;
+  --color-p-gray:          #6b7280;
+  --color-p-gray-light:    #9ca3af;
+  --color-p-gray-dim:      #374151;
+
+  /* ── Typography ──────────────────────────────────────────────────────────── */
+  /* font-heading → Outfit (titles, brand text)                                */
+  /* font-sans    → DM Sans (body, UI) — overrides Tailwind default sans       */
+  --font-heading: var(--font-outfit), Outfit, sans-serif;
+  --font-sans:    var(--font-dm-sans), 'DM Sans', sans-serif;
+
+  /* ── Animations ──────────────────────────────────────────────────────────── */
+  --animate-fade-up:      fadeUp 0.5s ease both;
+  --animate-pulse-soft:   pulseSoft 1.5s ease infinite;
+  --animate-speak-ripple: speakRipple 1.4s ease-out infinite;
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(14px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes pulseSoft {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: 0.3; }
+  }
+
+  @keyframes speakRipple {
+    0%   { transform: translate(-50%, -50%) scale(1);   opacity: 1; }
+    100% { transform: translate(-50%, -50%) scale(2.5); opacity: 0; }
+  }
+}
+
+/* ── Global base ─────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background-color: #0a0a0c;
+  font-family: var(--font-dm-sans), 'DM Sans', sans-serif;
+  color: #f8f8ff;
+}
+
+/* ── Form elements ───────────────────────────────────────────────────────── */
+input::placeholder { color: #6b7280; }
+select { color: #f8f8ff; }
+select option { background: #111116; color: #f8f8ff; }
+
+/* ── Scrollbar ───────────────────────────────────────────────────────────── */
+::-webkit-scrollbar          { width: 5px; }
+::-webkit-scrollbar-track    { background: #111116; }
+::-webkit-scrollbar-thumb    { background: #1f1f2e; border-radius: 4px; }
+
+/* ── Button interactions ─────────────────────────────────────────────────── */
+button:hover  { filter: brightness(1.1); }
+button:active { filter: brightness(0.9); }
+.clickable    { cursor: pointer; }
