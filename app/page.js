@@ -8,6 +8,7 @@ import { ProfilePage }     from '@/components/pages/ProfilePage';
 import { SettingsPage }    from '@/components/pages/SettingsPage';
 import { CategoriesPage }  from '@/components/pages/CategoriesPage';
 import { StatementsPage }  from '@/components/pages/StatementsPage';
+import { LiveDebatesPage } from '@/components/pages/LiveDebatesPage';
 import { MatchmakingPage } from '@/components/pages/MatchmakingPage';
 import { DebateRoom }      from '@/components/pages/DebateRoom';
 import { RatingPage }      from '@/components/pages/RatingPage';
@@ -150,6 +151,7 @@ export default function App() {
         )}
         {page === 'categories' && <CategoriesPage navigate={navigate} />}
         {page === 'statements' && <StatementsPage navigate={navigate} category={pageProps.category} />}
+        {page === 'live' && <LiveDebatesPage navigate={navigate} />}
         {page === 'matchmaking' && (
           <MatchmakingPage
             navigate={navigate}
@@ -183,6 +185,7 @@ export default function App() {
             navigate={navigate}
             opponentName={opponentName}
             matchContext={matchContext}
+            category={matchContext?.category}
           />
         )}
       </div>

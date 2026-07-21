@@ -99,7 +99,7 @@ export function StatementsPage({ navigate, category = 'Technology' }) {
   const [selectedId, setSelectedId] = useState(null);
   const isMobile = useIsMobile();
   const { profile } = useAppAuth();
-  const { data: statementsData = [], isPlaceholderData } = useStatements(category);
+  const { data: statementsData = [], isPlaceholderData, isError, refetch, isRefetching } = useStatements(category);
   // Real DB rows carry a uuid `id`; keep it alongside the text — matchmaking
   // needs the id, not just the display string.
   const statements = statementsData.map((s, i) => (
@@ -156,7 +156,18 @@ export function StatementsPage({ navigate, category = 'Technology' }) {
           </span>
         </div>
 
-        {isMobile ? (
+        {isError ? (
+          <div className="flex flex-col items-center gap-3 py-10 animate-fade-up">
+            <p className="text-p-red text-sm font-sans m-0">Couldn't load statements. Please check your connection.</p>
+            <button
+              onClick={() => refetch()}
+              disabled={isRefetching}
+              className="px-4 py-2 rounded-lg bg-p-purple text-p-white text-sm font-semibold font-sans border-none cursor-pointer disabled:opacity-60"
+            >
+              {isRefetching ? 'Retrying…' : 'Try Again'}
+            </button>
+          </div>
+        ) : isMobile ? (
           // Mobile: a simple, full-width stack reads better on narrow screens
           // than a staggered layout designed for desktop spacing.
           <div className="flex flex-col gap-2.5 animate-fade-up" style={{ animationDelay: '0.1s' }}>

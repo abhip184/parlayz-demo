@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/db/server';
-import { submitRating } from '@/lib/db/queries/ratings';
+import { submitRating, hasRated } from '@/lib/db/queries/ratings';
+import { getMatchById } from '@/lib/db/queries/matches';
 
 export async function POST(request) {
   try {
@@ -16,17 +17,44 @@ export async function POST(request) {
       );
     }
 
-    const rating = await submitRating({
-      matchId,
-      raterId:       user.id,
-      ratedId,
-      skill:          Number(skill),
-      respectfulness: Number(respectfulness),
-    });
+    // getMatchById is RLS-scoped to the two participants, so a missing row
+    // covers both "no such match" and "you weren't in this match".
+    let match = null;
+    try {
+      match = await getMatchById(matchId);
+    } catch (_) {}
+    if (!match) {
+      return NextResponse.json({ error: 'Session not found.' }, { status: 404 });
+    }
 
-    return NextResponse.json(rating, { status: 201 });
+    // ratedId must be the *other* participant — this also rejects self-rating,
+    // since the caller can never be their own opponent in a valid match.
+    const opponentId = match.user_agree_id === user.id ? match.user_disagree_id : match.user_agree_id;
+    if (ratedId !== opponentId) {
+      return NextResponse.json({ error: 'Rating could not be saved. Please try again.' }, { status: 400 });
+    }
+
+    if (await hasRated(matchId, user.id)) {
+      return NextResponse.json({ error: 'You have already rated this participant.' }, { status: 409 });
+    }
+
+    try {
+      const rating = await submitRating({
+        matchId,
+        raterId:       user.id,
+        ratedId,
+        skill:          Number(skill),
+        respectfulness: Number(respectfulness),
+      });
+      return NextResponse.json(rating, { status: 201 });
+    } catch (err) {
+      if (err.code === '23505') {
+        return NextResponse.json({ error: 'You have already rated this participant.' }, { status: 409 });
+      }
+      throw err;
+    }
   } catch (err) {
     console.error('[POST /api/ratings]', err.message);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return NextResponse.json({ error: 'Rating could not be saved. Please try again.' }, { status: 500 });
   }
 }

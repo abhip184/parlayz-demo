@@ -42,6 +42,33 @@ async function cropToBlob(img, pixelCrop) {
   );
 }
 
+// ── Rating breakdown ──────────────────────────────────────────────────────────
+
+function ReadOnlyStars({ value }) {
+  const rounded = Math.round(value);
+  return (
+    <div className="flex gap-0.5">
+      {[1, 2, 3, 4, 5].map(n => (
+        <span key={n} className="text-[15px]" style={{ color: n <= rounded ? C.purpleLight : C.grayDim }}>★</span>
+      ))}
+    </div>
+  );
+}
+
+function RatingRow({ label, value, count }) {
+  return (
+    <div className="flex items-center justify-between py-2">
+      <span className="text-p-gray-light text-[13px] font-sans">{label}</span>
+      <div className="flex items-center gap-2">
+        <ReadOnlyStars value={value} />
+        <span className="text-p-white text-[13px] font-semibold font-sans w-8 text-right">
+          {count > 0 ? value.toFixed(1) : '—'}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 // ── Debate history ────────────────────────────────────────────────────────────
 
 function MatchRow({ match }) {
@@ -212,6 +239,7 @@ export function ProfilePage({ navigate, user, profile, onProfileUpdate }) {
     { label: 'Wins',   value: profile?.debates_won   ?? 0 },
     { label: 'Debates',value: profile?.debates_total ?? 0 },
   ];
+  const rating = profile?.rating ?? { skill: 0, respectfulness: 0, count: 0 };
 
   // ── Render ────────────────────────────────────────────────────────────────
 
@@ -332,6 +360,18 @@ export function ProfilePage({ navigate, user, profile, onProfileUpdate }) {
           >
             Change profile photo
           </button>
+        </div>
+
+        {/* ── Ratings ── */}
+        <div className="bg-p-card border border-p-border rounded-2xl p-6 mb-5 animate-fade-up" style={{ animationDelay: '0.03s' }}>
+          <h2 className="text-p-white font-heading text-base font-bold mb-1 m-0">Ratings</h2>
+          <p className="text-p-gray text-[12px] font-sans m-0 mb-2">
+            {rating.count > 0 ? `From ${rating.count} debate${rating.count === 1 ? '' : 's'}` : 'No ratings yet'}
+          </p>
+          <div className="divide-y divide-p-border">
+            <RatingRow label="Skill" value={rating.skill} count={rating.count} />
+            <RatingRow label="Respectfulness" value={rating.respectfulness} count={rating.count} />
+          </div>
         </div>
 
         {/* ── Edit profile form ── */}

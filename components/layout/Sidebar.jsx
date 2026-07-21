@@ -76,7 +76,11 @@ export function Sidebar({ navigate, activePage, beforeAction }) {
           TOP LIVE NOW
         </div>
         {LIVE_DEBATES.map((d, i) => (
-          <div key={i} className="flex items-center gap-2.5 p-2 rounded-lg cursor-pointer mb-1">
+          <div
+            key={i}
+            onClick={() => go('live')}
+            className="flex items-center gap-2.5 p-2 rounded-lg cursor-pointer mb-1 transition-colors hover:bg-white/5"
+          >
             <div
               className="relative flex items-center justify-center shrink-0 text-[11px] font-bold text-p-white rounded-lg"
               style={{ width: 32, height: 32, background: `linear-gradient(135deg, ${ACCENT_COLORS[i]}, #111)` }}

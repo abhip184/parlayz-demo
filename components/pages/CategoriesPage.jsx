@@ -10,7 +10,7 @@ import { C } from '@/lib/constants';
 export function CategoriesPage({ navigate }) {
   const [selected, setSelected] = useState(null);
   const isMobile = useIsMobile();
-  const { data: categories = [] } = useCategories();
+  const { data: categories = [], isError, refetch, isRefetching } = useCategories();
 
   const handleSelect = (cat) => {
     setSelected(cat.name);
@@ -33,9 +33,22 @@ export function CategoriesPage({ navigate }) {
           Choose a Discussion Category
         </h1>
 
+        {isError && (
+          <div className="flex flex-col items-center gap-3 py-10 animate-fade-up">
+            <p className="text-p-red text-sm font-sans m-0">Couldn't load categories. Please check your connection.</p>
+            <button
+              onClick={() => refetch()}
+              disabled={isRefetching}
+              className="px-4 py-2 rounded-lg bg-p-purple text-p-white text-sm font-semibold font-sans border-none cursor-pointer disabled:opacity-60"
+            >
+              {isRefetching ? 'Retrying…' : 'Try Again'}
+            </button>
+          </div>
+        )}
+
         <div
           className="grid grid-cols-2 animate-fade-up"
-          style={{ gap: isMobile ? 10 : 14, animationDelay: '0.1s' }}
+          style={{ gap: isMobile ? 10 : 14, animationDelay: '0.1s', display: isError ? 'none' : undefined }}
         >
           {categories.map((cat) => {
             const isSelected = selected === cat.name;

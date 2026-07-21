@@ -6,8 +6,6 @@ node_modules
 out
 
 # Environment files — never commit secrets
-.env
-.env.*
 !.env.example
 
 # Logs
@@ -27,3 +25,4 @@ pnpm-debug.log*
 *.njsproj
 *.sln
 *.sw?
+config.bat
