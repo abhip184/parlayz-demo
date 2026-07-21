@@ -120,6 +120,7 @@ export function MatchmakingPage({
           onMatchFound(room, result.opponent_username || 'Opponent', {
             matchId:    result.match_id,
             opponentId: result.opponent_id,
+            category,
           });
 
           setTimeout(() => {

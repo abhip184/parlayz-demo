@@ -7,7 +7,7 @@ import { Sidebar } from '@/components/layout/Sidebar';
 import { StarRating } from '@/components/ui/StarRating';
 import { C } from '@/lib/constants';
 
-export function RatingPage({ navigate, opponentName, matchContext }) {
+export function RatingPage({ navigate, opponentName, matchContext, category }) {
   const [skill, setSkill]         = useState(0);
   const [respect, setRespect]     = useState(0);
   const [submitted, setSubmitted] = useState(false);
@@ -21,29 +21,34 @@ export function RatingPage({ navigate, opponentName, matchContext }) {
       setError('Please rate both categories before submitting.');
       return;
     }
+    if (!matchContext?.matchId || !matchContext?.opponentId) {
+      setError('Session not found.');
+      return;
+    }
     setError('');
     setLoading(true);
 
-    // Persist the rating if we have a match context (set once matchmaking is fully integrated).
-    if (matchContext?.matchId && matchContext?.opponentId) {
-      try {
-        const res = await fetch('/api/ratings', {
-          method:  'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body:    JSON.stringify({
-            matchId:        matchContext.matchId,
-            ratedId:        matchContext.opponentId,
-            skill,
-            respectfulness: respect,
-          }),
-        });
-        if (!res.ok) {
-          const body = await res.json().catch(() => ({}));
-          console.warn('[RatingPage] rating save failed:', body.error);
-        }
-      } catch (err) {
-        console.warn('[RatingPage] network error saving rating:', err.message);
+    try {
+      const res = await fetch('/api/ratings', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({
+          matchId:        matchContext.matchId,
+          ratedId:        matchContext.opponentId,
+          skill,
+          respectfulness: respect,
+        }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        setError(body.error || 'Rating could not be saved. Please try again.');
+        setLoading(false);
+        return;
       }
+    } catch (_) {
+      setError('Rating could not be saved. Please try again.');
+      setLoading(false);
+      return;
     }
 
     setLoading(false);
@@ -132,7 +137,7 @@ export function RatingPage({ navigate, opponentName, matchContext }) {
                 Rematch
               </button>
               <button
-                onClick={() => navigate('categories')}
+                onClick={() => category ? navigate('statements', { category }) : navigate('categories')}
                 className="flex-1 flex items-center justify-center font-sans font-semibold text-[13px] py-3 rounded-[10px] border-none cursor-pointer text-p-white bg-p-purple"
               >
                 Find Match

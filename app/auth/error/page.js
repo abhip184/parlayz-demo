@@ -1,5 +1,6 @@
-export default function AuthErrorPage({ searchParams }) {
-  const message = searchParams?.message ?? 'An authentication error occurred.';
+export default async function AuthErrorPage({ searchParams }) {
+  const params = await searchParams;
+  const message = params?.message ?? 'An authentication error occurred.';
 
   return (
     <div className="min-h-screen bg-p-bg flex items-center justify-center p-6">
@@ -10,7 +11,7 @@ export default function AuthErrorPage({ searchParams }) {
           </svg>
         </div>
         <h1 className="text-p-white font-heading text-xl font-bold mb-2">Authentication failed</h1>
-        <p className="text-p-gray text-sm font-sans mb-6">{decodeURIComponent(message)}</p>
+        <p className="text-p-gray text-sm font-sans mb-6">{message}</p>
         <a
           href="/"
           className="inline-flex items-center justify-center bg-p-purple text-p-white font-sans font-semibold text-sm py-3 px-6 rounded-lg no-underline"
