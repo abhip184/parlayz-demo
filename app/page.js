@@ -10,6 +10,8 @@ import { CategoriesPage }  from '@/components/pages/CategoriesPage';
 import { StatementsPage }  from '@/components/pages/StatementsPage';
 import { LiveDebatesPage } from '@/components/pages/LiveDebatesPage';
 import { MatchmakingPage } from '@/components/pages/MatchmakingPage';
+import { InviteHostPage }  from '@/components/pages/InviteHostPage';
+import { GuestConversationPage } from '@/components/pages/GuestConversationPage';
 import { DebateRoom }      from '@/components/pages/DebateRoom';
 import { RatingPage }      from '@/components/pages/RatingPage';
 import { AuthContext }     from '@/lib/context/AuthContext';
@@ -40,6 +42,21 @@ export default function App() {
   const [user, setUser]         = useState(null);
   const [profile, setProfile]   = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
+
+  // Shared-invite-link deep link (?join=<matchId>) — null until checked,
+  // false once checked with no join param, or the matchId. Read inside an
+  // effect (not during render) so the server-rendered HTML and the client's
+  // first hydration pass match exactly — reading window.location.search and
+  // calling history.replaceState directly in the render body caused a
+  // hydration mismatch that made React silently discard the result and fall
+  // through to the normal authenticated flow instead of the guest page. No
+  // login required to join (see GuestConversationPage below).
+  const [joinMatchId, setJoinMatchId] = useState(null);
+  useEffect(() => {
+    const fromUrl = new URLSearchParams(window.location.search).get('join');
+    if (fromUrl) window.history.replaceState(null, '', window.location.pathname);
+    setJoinMatchId(fromUrl || false);
+  }, []);
 
   const navigate = useCallback((target, props = {}) => {
     setPageProps(props);
@@ -103,19 +120,32 @@ export default function App() {
   }, []);
 
   // Spec's MVP rule: only send the user through the rating flow if the
-  // discussion actually ran long enough to have something worth rating.
+  // discussion actually ran long enough to have something worth rating —
+  // and only if there's an actual account on the other side to rate (a
+  // no-account guest opponent leaves matchContext.opponentId null).
   const handleDebateEnd = useCallback((durationSeconds) => {
     setLivekitRoom(null);
     setOpponentName(null);
-    if (durationSeconds >= MIN_RATED_DEBATE_SECONDS) {
+    if (durationSeconds >= MIN_RATED_DEBATE_SECONDS && matchContext?.opponentId) {
       navigate('rating');
     } else {
       setMatchContext(null);
       navigate('categories');
     }
-  }, [navigate]);
+  }, [navigate, matchContext]);
 
   // ── Render ──────────────────────────────────────────────────────────────────
+
+  // Public invite-link landing — no account needed, so this is checked
+  // before auth even resolves. Entirely self-contained (own loading/error/
+  // name-entry/room states), outside AuthContext and the authenticated shell.
+  // joinMatchId === null means "haven't checked the URL yet" — show the same
+  // loading screen the authLoading path would, so there's nothing to flip
+  // away from once the check resolves.
+  if (joinMatchId === null) return <LoadingScreen />;
+  if (joinMatchId) {
+    return <div className="font-sans"><GuestConversationPage matchId={joinMatchId} /></div>;
+  }
 
   if (authLoading) return <LoadingScreen />;
 
@@ -128,7 +158,7 @@ export default function App() {
 
   // Authenticated identity
   const userId   = user.id;
-  const userName = profile?.username ?? user.user_metadata?.username ?? user.email?.split('@')[0] ?? 'Debater';
+  const userName = profile?.username ?? user.user_metadata?.username ?? user.email?.split('@')[0] ?? 'Member';
 
   return (
     <AuthContext.Provider value={{ user, profile, navigate, onProfileUpdate: setProfile }}>
@@ -166,17 +196,29 @@ export default function App() {
             onMatchFound={handleMatchFound}
           />
         )}
+        {page === 'inviteHost' && (
+          <InviteHostPage
+            navigate={navigate}
+            category={pageProps.category}
+            title={pageProps.title}
+            matchId={pageProps.matchId}
+            roomName={pageProps.roomName}
+            userId={userId}
+            userName={userName}
+            onMatchFound={handleMatchFound}
+          />
+        )}
         {page === 'debate' && (
           <DebateRoom
             navigate={navigate}
             category={pageProps.category}
             statement={pageProps.statement}
             stance={pageProps.stance}
-            discussionMode={pageProps.discussionMode}
             livekitRoom={livekitRoom}
             opponentName={opponentName}
             matchId={matchContext?.matchId}
             userId={userId}
+            canConnect={!!matchContext?.opponentId}
             onLeave={handleDebateEnd}
           />
         )}

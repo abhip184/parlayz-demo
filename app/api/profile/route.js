@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/db/server';
 import { getUserById, createUserProfile, updateUserProfile } from '@/lib/db/queries/users';
 import { getAverageRating } from '@/lib/db/queries/ratings';
+import { getSupabaseAdmin } from '@/lib/db/admin';
 
 export async function GET() {
   try {
@@ -55,5 +56,26 @@ export async function PATCH(request) {
   } catch (err) {
     console.error('[PATCH /api/profile]', err.message);
     return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}
+
+// Permanently deletes the authenticated user's account. public.users and
+// every row that references it (matches, ratings, matchmaking_queue,
+// connection_requests) cascade/null out via FK constraints — see
+// supabase/migrations/20260706000002_users_profile.sql.
+export async function DELETE() {
+  try {
+    const supabase = await createServerSupabaseClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+    const admin = getSupabaseAdmin();
+    const { error } = await admin.auth.admin.deleteUser(user.id);
+    if (error) throw error;
+
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    console.error('[DELETE /api/profile]', err.message);
+    return NextResponse.json({ error: 'Could not delete account. Please try again.' }, { status: 500 });
   }
 }

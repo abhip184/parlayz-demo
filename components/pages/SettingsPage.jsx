@@ -5,6 +5,7 @@ import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { TopNav } from '@/components/layout/TopNav';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { useAppAuth } from '@/lib/context/AuthContext';
+import { getSupabaseClient } from '@/lib/db/client';
 import { C } from '@/lib/constants';
 
 const LANGUAGES = ['English', 'German', 'French', 'Spanish', 'Portuguese', 'Arabic', 'Hindi', 'Mandarin'];
@@ -38,6 +39,29 @@ export function SettingsPage({ navigate, user, profile, onProfileUpdate }) {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
+
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+
+  async function handleDeleteAccount() {
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      const res = await fetch('/api/profile', { method: 'DELETE' });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error ?? 'Could not delete account. Please try again.');
+      }
+      const supabase = getSupabaseClient();
+      await supabase.auth.signOut();
+      // App's onAuthStateChange listener handles the redirect to 'landing'
+    } catch (err) {
+      setDeleteError(err.message);
+      setDeleting(false);
+      setShowDeleteConfirm(false);
+    }
+  }
 
   async function handleLanguageChange(next) {
     setLanguage(next);
@@ -92,7 +116,7 @@ export function SettingsPage({ navigate, user, profile, onProfileUpdate }) {
 
         <Section title="Matchmaking language">
           <p className="text-p-gray text-[12px] font-sans m-0 mb-4">
-            Used to match you with debate partners speaking the same language.
+            Used to match you with conversation partners speaking the same language.
           </p>
           <select
             value={language}
@@ -119,6 +143,22 @@ export function SettingsPage({ navigate, user, profile, onProfileUpdate }) {
           ))}
         </Section>
 
+        <div className="bg-p-card rounded-2xl p-6 mb-5" style={{ border: `1px solid ${C.red}66` }}>
+          <h2 className="text-p-red font-heading text-[15px] font-bold m-0 mb-4">Danger Zone</h2>
+          <p className="text-p-gray text-[12px] font-sans m-0 mb-4">
+            Permanently delete your account and all your data — conversation history, ratings, and profile.
+            This cannot be undone.
+          </p>
+          {deleteError && <p className="text-p-red text-[12px] font-sans mt-0 mb-3">{deleteError}</p>}
+          <button
+            onClick={() => setShowDeleteConfirm(true)}
+            className="flex items-center justify-center font-sans font-semibold text-sm py-[11px] px-6 rounded-[10px] cursor-pointer border"
+            style={{ background: `${C.red}15`, color: C.red, borderColor: `${C.red}55` }}
+          >
+            Delete Account
+          </button>
+        </div>
+
         <button
           onClick={() => navigate('categories')}
           className="flex items-center justify-center font-sans font-semibold text-sm py-[11px] px-6 rounded-[10px] cursor-pointer transition-all text-p-gray-light bg-transparent border border-p-border"
@@ -126,6 +166,34 @@ export function SettingsPage({ navigate, user, profile, onProfileUpdate }) {
           Back
         </button>
       </div>
+
+      {showDeleteConfirm && (
+        <div className="fixed inset-0 bg-black/75 flex items-center justify-center z-[200] p-4">
+          <div className="bg-p-card border border-p-border rounded-2xl p-8 w-[360px] text-center">
+            <h3 className="text-p-white font-heading text-[18px] m-0 mb-2.5">Delete your account?</h3>
+            <p className="text-p-gray text-[13px] font-sans m-0 mb-6 leading-6">
+              This permanently deletes your account and all your data. This cannot be undone.
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setShowDeleteConfirm(false)}
+                disabled={deleting}
+                className="flex-1 flex items-center justify-center font-sans font-semibold text-sm py-3 rounded-[10px] cursor-pointer border border-p-border disabled:opacity-60"
+                style={{ background: C.bgInput, color: C.grayLight }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDeleteAccount}
+                disabled={deleting}
+                className="flex-1 flex items-center justify-center font-sans font-semibold text-sm py-3 rounded-[10px] border-none cursor-pointer text-p-white bg-p-red disabled:opacity-60"
+              >
+                {deleting ? 'Deleting…' : 'Delete Account'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

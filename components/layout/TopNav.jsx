@@ -34,7 +34,7 @@ export function TopNav({ navigate: navProp }) {
               <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
             </svg>
             <input
-              placeholder="Search topics, debates, users..."
+              placeholder="Search topics, conversations, users..."
               className="bg-transparent border-none outline-none text-p-gray-light text-[13px] font-sans w-full"
             />
           </div>

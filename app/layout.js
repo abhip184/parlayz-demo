@@ -7,7 +7,7 @@ const dmSans = DM_Sans({ subsets: ['latin'], weight: ['400', '500', '600', '700'
 
 export const metadata = {
   title:       'Parleyz — Elevate Perspectives',
-  description: 'Live 1v1 debate platform. Pick a statement, take a stance, and debate in real-time.',
+  description: 'Live 1v1 conversation platform. Pick a statement, take a stance, and talk in real-time.',
 };
 
 export default function RootLayout({ children }) {

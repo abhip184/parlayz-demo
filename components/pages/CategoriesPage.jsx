@@ -5,10 +5,12 @@ import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { TopNav } from '@/components/layout/TopNav';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { useCategories } from '@/lib/query/useCategories';
+import { StartConversationModal } from '@/components/pages/StartConversationModal';
 import { C } from '@/lib/constants';
 
 export function CategoriesPage({ navigate }) {
   const [selected, setSelected] = useState(null);
+  const [showStartModal, setShowStartModal] = useState(false);
   const isMobile = useIsMobile();
   const { data: categories = [], isError, refetch, isRefetching } = useCategories();
 
@@ -46,6 +48,40 @@ export function CategoriesPage({ navigate }) {
           </div>
         )}
 
+        <button
+          onClick={() => setShowStartModal(true)}
+          disabled={categories.length === 0}
+          className="w-full flex items-center gap-4 rounded-2xl cursor-pointer transition-all animate-fade-up text-left border-none mb-6 disabled:opacity-50 disabled:cursor-not-allowed"
+          style={{
+            padding: isMobile ? '18px 18px' : '22px 26px',
+            background: `linear-gradient(120deg, ${C.purpleDim}66, ${C.bgCard})`,
+            border: `1px solid ${C.purpleBorder}66`,
+            boxShadow: `0 0 30px ${C.purple}22`,
+            display: isError ? 'none' : undefined,
+          }}
+        >
+          <div
+            className="flex items-center justify-center rounded-full shrink-0"
+            style={{
+              width: isMobile ? 42 : 48, height: isMobile ? 42 : 48,
+              background: `linear-gradient(135deg, ${C.purple}, ${C.purpleLight})`,
+              boxShadow: `0 0 20px ${C.purple}55`,
+              fontSize: isMobile ? 18 : 20,
+            }}
+          >
+            ✨
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-p-white font-heading font-bold m-0 mb-0.5" style={{ fontSize: isMobile ? 15 : 16 }}>
+              Start Your Own Conversation
+            </p>
+            <p className="text-p-gray-light text-[12.5px] font-sans m-0 leading-5">
+              Write any topic, pick a category, and share a link to talk with anyone.
+            </p>
+          </div>
+          <span className="text-p-purple-light text-[22px] shrink-0">→</span>
+        </button>
+
         <div
           className="grid grid-cols-2 animate-fade-up"
           style={{ gap: isMobile ? 10 : 14, animationDelay: '0.1s', display: isError ? 'none' : undefined }}
@@ -73,6 +109,17 @@ export function CategoriesPage({ navigate }) {
           })}
         </div>
       </div>
+
+      {showStartModal && (
+        <StartConversationModal
+          categories={categories}
+          onClose={() => setShowStartModal(false)}
+          onCreated={({ matchId, roomName, title, category }) => {
+            setShowStartModal(false);
+            navigate('inviteHost', { category, title, matchId, roomName });
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -127,14 +127,13 @@ export function MatchmakingPage({
             if (!state.stopped) {
               navigate('debate', {
                 category, statement, statementId, stance, language, timestamp,
-                discussionMode: result.discussion_mode,
               });
             }
           }, 900);
           return;
         }
 
-        setStatusMsg('Finding Debate');
+        setStatusMsg('Finding Conversation');
         state.pollTimer = setTimeout(tick, POLL_INTERVAL_MS);
       } catch (err) {
         if (!state.stopped) setError('Could not connect. Check your internet and try again.');

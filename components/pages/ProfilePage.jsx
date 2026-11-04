@@ -231,13 +231,13 @@ export function ProfilePage({ navigate, user, profile, onProfileUpdate }) {
 
   // ── Derived display values ────────────────────────────────────────────────
 
-  const displayName = profile?.username ?? user?.email?.split('@')[0] ?? 'Debater';
+  const displayName = profile?.username ?? user?.email?.split('@')[0] ?? 'Member';
   const initial     = displayName[0].toUpperCase();
   const avatarUrl   = profile?.avatar_url;
   const stats = [
-    { label: 'Elo',    value: profile?.elo_rating    ?? 1000 },
-    { label: 'Wins',   value: profile?.debates_won   ?? 0 },
-    { label: 'Debates',value: profile?.debates_total ?? 0 },
+    { label: 'Elo',          value: profile?.elo_rating    ?? 1000 },
+    { label: 'Wins',         value: profile?.debates_won   ?? 0 },
+    { label: 'Conversations',value: profile?.debates_total ?? 0 },
   ];
   const rating = profile?.rating ?? { skill: 0, respectfulness: 0, count: 0 };
 
@@ -366,7 +366,7 @@ export function ProfilePage({ navigate, user, profile, onProfileUpdate }) {
         <div className="bg-p-card border border-p-border rounded-2xl p-6 mb-5 animate-fade-up" style={{ animationDelay: '0.03s' }}>
           <h2 className="text-p-white font-heading text-base font-bold mb-1 m-0">Ratings</h2>
           <p className="text-p-gray text-[12px] font-sans m-0 mb-2">
-            {rating.count > 0 ? `From ${rating.count} debate${rating.count === 1 ? '' : 's'}` : 'No ratings yet'}
+            {rating.count > 0 ? `From ${rating.count} conversation${rating.count === 1 ? '' : 's'}` : 'No ratings yet'}
           </p>
           <div className="divide-y divide-p-border">
             <RatingRow label="Skill" value={rating.skill} count={rating.count} />
@@ -429,9 +429,9 @@ export function ProfilePage({ navigate, user, profile, onProfileUpdate }) {
           </form>
         </div>
 
-        {/* ── Debate history ── */}
+        {/* ── Conversation history ── */}
         <div className="bg-p-card border border-p-border rounded-2xl p-6 animate-fade-up" style={{ animationDelay: '0.1s' }}>
-          <h2 className="text-p-white font-heading text-base font-bold mb-4 m-0">Debate History</h2>
+          <h2 className="text-p-white font-heading text-base font-bold mb-4 m-0">Conversation History</h2>
 
           {matchesLoading ? (
             <div className="flex items-center justify-center py-8 gap-2">
@@ -443,14 +443,14 @@ export function ProfilePage({ navigate, user, profile, onProfileUpdate }) {
               <svg width="32" height="32" fill="none" viewBox="0 0 24 24" stroke={C.gray} strokeWidth="1.5">
                 <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
               </svg>
-              <p className="text-p-gray text-sm font-sans text-center m-0">No debates yet</p>
-              <p className="text-p-gray text-[12px] font-sans text-center m-0">Start a debate to see your history here</p>
+              <p className="text-p-gray text-sm font-sans text-center m-0">No conversations yet</p>
+              <p className="text-p-gray text-[12px] font-sans text-center m-0">Start a conversation to see your history here</p>
               <button
                 onClick={() => navigate('categories')}
                 className="mt-3 px-4 py-2 rounded-lg bg-p-purple text-p-white text-sm font-semibold font-sans border-none cursor-pointer"
                 style={{ boxShadow: `0 0 16px ${C.purple}44` }}
               >
-                Find a debate
+                Find a conversation
               </button>
             </div>
           ) : (

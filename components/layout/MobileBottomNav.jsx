@@ -1,6 +1,7 @@
 'use client';
 
 import { C } from '@/lib/constants';
+import { performLogout } from '@/lib/auth/performLogout';
 
 const ITEMS = [
   {
@@ -13,10 +14,21 @@ const ITEMS = [
   },
 ];
 
+const LOGOUT_ICON = (
+  <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
+  </svg>
+);
+
 export function MobileBottomNav({ navigate, activePage, beforeAction }) {
   async function go(page) {
     if (beforeAction && !(await beforeAction())) return;
     navigate(page);
+  }
+
+  async function handleLogout() {
+    if (beforeAction && !(await beforeAction())) return;
+    await performLogout();
   }
 
   return (
@@ -36,6 +48,14 @@ export function MobileBottomNav({ navigate, activePage, beforeAction }) {
           </button>
         );
       })}
+      <button
+        onClick={handleLogout}
+        className="flex flex-1 flex-col items-center justify-center gap-[3px] h-full bg-transparent border-none cursor-pointer"
+        style={{ color: C.purpleLight }}
+      >
+        <span style={{ color: 'inherit' }}>{LOGOUT_ICON}</span>
+        <span className="text-[10px] font-semibold font-sans" style={{ color: 'inherit' }}>Logout</span>
+      </button>
     </div>
   );
 }

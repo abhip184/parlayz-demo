@@ -23,10 +23,10 @@ export function LiveDebatesPage({ navigate }) {
           className="text-p-white font-heading font-bold m-0 mb-2 animate-fade-up"
           style={{ fontSize: isMobile ? 20 : 26 }}
         >
-          Live Debates
+          Live Conversations
         </h1>
         <p className="text-p-gray text-sm font-sans m-0 mb-7 animate-fade-up" style={{ animationDelay: '0.05s' }}>
-          Spectating live debates is coming soon. Here's a preview of what's live right now.
+          Spectating live conversations is coming soon. Here's a preview of what's live right now.
         </p>
 
         <div
@@ -65,7 +65,7 @@ export function LiveDebatesPage({ navigate }) {
           className="mt-7 px-5 py-3 rounded-lg bg-p-purple text-p-white text-sm font-semibold font-sans border-none cursor-pointer animate-fade-up"
           style={{ boxShadow: `0 0 16px ${C.purple}44`, animationDelay: '0.15s' }}
         >
-          Start your own debate
+          Start your own conversation
         </button>
       </div>
     </div>

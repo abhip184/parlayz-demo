@@ -1,0 +1,42 @@
+1. ⁠google sign, apple sign -- Keep it in last week as it require clients accounts
+2. ⁠logout button in purple -- keep it in first week itself
+3. ⁠delete account option -- keep it in initial weeks
+4. ⁠remove skill and replcae by insightfulness. no stars but rather rating points. after conversation you click thumbs up/down on insightuflness and respectuflness of the other perosn. only positive (thumbs up) counts as +10 points for given catgeroy. -- Big task every conversation can earn a participated person 20 points as per feedback 
+5. remove elo, and win; just have number of conversations participated, also remove skill. -- its in profile section, medium change
+6. Friends Infrastructure and in website viewing —> check how expensive this would be  -- Skip it we are not doing this in this phase we will design phase 3 for it just mention that ground work will be conver in this phase
+7. video cam + able to turn on and off -- Mark it as big task, Livekit video needs to be done in this one
+8. change all the debate diction into conversation - Its a label change debate -> conversation. Small one  
+9. change debate structure to open convo, get rid of opening statement, add a timer -- Big task needs the ability to start conversation at user end
+10. You get the Floor function, every 4 mins you can press”mic emoji” and you get 20 seconds of time to speak freely all other mics muted - Live rooms feature medium to high efforts I guess
+11.  admin panel, alex’s should be ablt to add n remove topics -- mark it as big task 
+12. “neutral” position can get paired with all three (agree, disagree, neutral) -- adding new option that can match both side
+13. users can send / share link. people that press link get added to a conversation in the parleyz network with the host. Before generating link host can decide topic, if opening statements (length) and floor function. if mutliple people click link they are queued in chronological order. Host can end conversaton / move on to next person. - Big task I think it big from all
+
+
+Milestone details 
+
+I went through the Phase 2 requirements and broken them down into 4 milestones so we can tackle this in manageable, testable chunks. Here's the plan:
+
+Milestone 1 — Conversation Core & Quick Wins
+• Rebuild the conversation flow: remove opening statements, move to open-style discussion, add a timer, and let users start the conversation themselves (big item, this is foundational for the rest)
+• Purple logout button
+• Delete account option
+• Rename "Debate" → "Conversation" everywhere in the app
+
+Milestone 2 — Ratings, Profile & Admin Panel
+• New rating system: "Insightfulness" replaces Skill, thumbs up/down after each conversation, +10 points per category, up to +20 per conversation
+• Admin panel so you can add/remove topics yourself
+• Remove Elo and Win stats from profile, show total conversations instead
+• Add a "Neutral" stance that can match with Agree, Disagree, or Neutral
+• Note: Friends/network feature — we'll lay the groundwork this phase but the full build is planned for Phase 3
+
+Milestone 3 — Live Room Upgrades
+• Video support — camera on/off during conversations
+• Floor function — mic-emoji every 4 min gives you 20 seconds to speak freely, everyone else auto-muted
+
+Milestone 4 — Link Sharing, Queue & Social Login
+• Shareable conversation links — you set the topic, opening length, and floor settings before sharing; people who click join a chronological queue; you can end or move to the next person
+• Google & Apple Sign-In — scheduled last since it needs your developer account access. I'll send you the setup steps early so this doesn't hold us up when we get there 🙏
+
+Let me know if you'd like anything reordered or split differently — happy to adjust before we kick off Milestone 1!
+

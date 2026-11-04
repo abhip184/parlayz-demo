@@ -144,7 +144,7 @@ export function StatementsPage({ navigate, category = 'Technology' }) {
 
         <h1 className="text-p-white font-heading text-2xl font-bold m-0 mb-2 animate-fade-up"
           style={{ animationDelay: '0.05s' }}>
-          Choose Your Debate Statement
+          Choose Your Conversation Statement
         </h1>
 
         <div className="flex items-center gap-2 mb-7">

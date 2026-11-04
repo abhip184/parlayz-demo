@@ -93,7 +93,7 @@ export function RatingPage({ navigate, opponentName, matchContext, category }) {
             </div>
             <div>
               <div className="text-p-white font-semibold text-sm font-sans">{displayOpponent}</div>
-              <div className="text-p-gray text-[12px] font-sans">Debate opponent</div>
+              <div className="text-p-gray text-[12px] font-sans">Conversation partner</div>
             </div>
           </div>
 

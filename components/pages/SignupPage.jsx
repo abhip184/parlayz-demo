@@ -13,7 +13,7 @@ const POLICY_COPY = {
     body: `Placeholder Terms & Conditions for the Parleyz MVP.
 
 By creating an account you agree to participate in good faith, respect other
-debaters, and follow the community guidelines. The final legal text will
+conversation partners, and follow the community guidelines. The final legal text will
 replace this placeholder before public launch.`,
   },
   privacy: {

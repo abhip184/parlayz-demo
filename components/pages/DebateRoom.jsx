@@ -4,8 +4,9 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { TopNav } from '@/components/layout/TopNav';
 import { Sidebar } from '@/components/layout/Sidebar';
+import { Logo } from '@/components/layout/Logo';
 import { SpeakRipples } from '@/components/ui/SpeakRipples';
-import { C, OPENING_STATEMENT_SECONDS, FLOOR_MUTE_SECONDS, FLOOR_REQUEST_COOLDOWN_SECONDS } from '@/lib/constants';
+import { C, FLOOR_MUTE_SECONDS, FLOOR_REQUEST_COOLDOWN_SECONDS } from '@/lib/constants';
 
 function fmt(s) {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
@@ -37,26 +38,18 @@ function sendData(room, msg) {
   room.localParticipant.publishData(encoder.encode(JSON.stringify(msg)), { reliable: true }).catch(() => {});
 }
 
-// Structured mode: agree-side opens, then disagree-side, then free-for-all.
-// Whoever is "Agree" is the phase authority — runs the actual countdown and
-// broadcasts transitions over the LiveKit data channel — so both clients
-// agree on timing without a central server tick.
-function computeMyTurn(phase, isAgree) {
-  if (phase === 'opening_agree') return isAgree;
-  if (phase === 'opening_disagree') return !isAgree;
-  return true; // open_discussion
-}
-
 export function DebateRoom({
-  navigate, category, statement, stance, discussionMode = 'structured',
+  navigate, category, statement, stance,
   livekitRoom, opponentName, matchId, userId, onLeave,
+  // guestMode: rendered for a no-account guest who joined via a public
+  // invite link — no TopNav/Sidebar chrome (nothing to navigate to), and no
+  // "Connect" button (that's an account-to-account relationship feature).
+  // guestToken: that guest's one-time secret, sent on /end so they can
+  // authorize ending the call without a Supabase session.
+  guestMode = false, guestToken = null, canConnect = true,
 }) {
-  const isAgree = stance === 'Agree';
-  const isStructured = discussionMode === 'structured';
-  const isAuthority = isStructured && isAgree;
-
   const [userMuted, setUserMuted]       = useState(false);
-  const [turnMuted, setTurnMuted]       = useState(isStructured && !isAgree);
+  const [preStartMuted, setPreStartMuted] = useState(true); // forced-muted until both sides start the conversation
   const [floorMuted, setFloorMuted]     = useState(false);
   const [elapsed, setElapsed]           = useState(0);
   const [showEndConfirm, setShowEndConfirm] = useState(false);
@@ -70,9 +63,10 @@ export function DebateRoom({
   const [localSpeakingSeconds, setLocalSpeakingSeconds]   = useState(0);
   const [remoteSpeakingSeconds, setRemoteSpeakingSeconds] = useState(0);
 
-  const [phase, setPhase]             = useState(isStructured ? 'opening_agree' : 'open_discussion');
-  const [phaseEndsAt, setPhaseEndsAt] = useState(null);
-  const [phaseRemaining, setPhaseRemaining] = useState(null);
+  // 'waiting' until both sides click Start Conversation, then 'open_discussion'.
+  const [phase, setPhase]           = useState('waiting');
+  const [localReady, setLocalReady]   = useState(false);
+  const [remoteReady, setRemoteReady] = useState(false);
 
   const [floorState, setFloorState]         = useState('idle'); // idle | cooldown
   const [floorRemaining, setFloorRemaining] = useState(0);
@@ -92,9 +86,10 @@ export function DebateRoom({
   const localSpeakingSecondsRef  = useRef(0);
   const remoteSpeakingSecondsRef = useRef(0);
   const phaseRef          = useRef(phase);
-  const phaseEndsAtRef    = useRef(null);
+  const localReadyRef     = useRef(false);
   const floorCooldownEndsAtRef = useRef(0);
   const floorMuteTimeoutRef    = useRef(null);
+  const unmountSafetyTimerRef  = useRef(null);
   const confirmResolverRef     = useRef(null);
   const isMobile = useIsMobile();
 
@@ -103,7 +98,18 @@ export function DebateRoom({
   useEffect(() => { localSpeakingRef.current = localSpeaking; }, [localSpeaking]);
   useEffect(() => { remoteSpeakingRef.current = remoteSpeaking; }, [remoteSpeaking]);
   useEffect(() => { phaseRef.current = phase; }, [phase]);
-  useEffect(() => { phaseEndsAtRef.current = phaseEndsAt; }, [phaseEndsAt]);
+  useEffect(() => { localReadyRef.current = localReady; }, [localReady]);
+
+  // Both sides ready -> conversation starts: flip phase, unmute, zero the
+  // elapsed timer so it measures the conversation itself, not time in room.
+  useEffect(() => {
+    if (localReady && remoteReady && phaseRef.current !== 'open_discussion') {
+      elapsedRef.current = 0;
+      setElapsed(0);
+      setPhase('open_discussion');
+      setPreStartMuted(false);
+    }
+  }, [localReady, remoteReady]);
 
   const displayOpponent = opponentName || 'Opponent';
 
@@ -128,6 +134,7 @@ export function DebateRoom({
           body:    JSON.stringify({
             currentPhase:      phaseRef.current,
             mySpeakingSeconds: localSpeakingSecondsRef.current,
+            guestToken:        guestToken || undefined,
           }),
         });
       } catch (_) {}
@@ -136,7 +143,7 @@ export function DebateRoom({
       didDisconnectRef.current = true;
       await livekitRoomRef.current.disconnect().catch(() => {});
     }
-  }, [matchId]);
+  }, [matchId, guestToken]);
 
   const performLeave = useCallback(async () => {
     if (didLeaveRef.current) return;
@@ -184,10 +191,14 @@ export function DebateRoom({
   }
 
   // ── Elapsed / speaking-time ticking (one interval drives all three) ──────
+  // Elapsed only counts once the conversation has actually started — it
+  // measures the conversation itself, not time spent waiting in the room.
   useEffect(() => {
     const t = setInterval(() => {
-      elapsedRef.current += 1;
-      setElapsed(elapsedRef.current);
+      if (phaseRef.current === 'open_discussion') {
+        elapsedRef.current += 1;
+        setElapsed(elapsedRef.current);
+      }
 
       if (localSpeakingRef.current) {
         localSpeakingSecondsRef.current += 1;
@@ -196,12 +207,6 @@ export function DebateRoom({
       if (remoteSpeakingRef.current) {
         remoteSpeakingSecondsRef.current += 1;
         setRemoteSpeakingSeconds(remoteSpeakingSecondsRef.current);
-      }
-
-      if (phaseEndsAtRef.current) {
-        setPhaseRemaining(Math.max(0, Math.ceil((phaseEndsAtRef.current - Date.now()) / 1000)));
-      } else {
-        setPhaseRemaining(null);
       }
 
       if (floorCooldownEndsAtRef.current) {
@@ -218,32 +223,36 @@ export function DebateRoom({
 
   // Unmount safety net — covers browser back/refresh where no button was
   // clicked at all. Best-effort; doesn't block unmount on the network call.
+  //
+  // React StrictMode double-invokes effects in dev (mount -> cleanup ->
+  // mount again), synchronously within the same task. A bare cleanup here
+  // would disconnect the real (parent-owned) LiveKit room during that
+  // phantom cycle, before the second mount ever runs. Deferring the actual
+  // teardown to a macrotask — and letting the next mount cancel it — means
+  // it only fires on a true unmount, where no second mount follows to
+  // cancel it.
   useEffect(() => {
+    clearTimeout(unmountSafetyTimerRef.current);
     return () => {
-      clearTimeout(floorMuteTimeoutRef.current);
-      if (!didDisconnectRef.current && livekitRoomRef.current) {
-        didDisconnectRef.current = true;
-        livekitRoomRef.current.disconnect().catch(() => {});
-      }
-      audioElementsRef.current.forEach(el => el.remove());
-      audioElementsRef.current = [];
+      unmountSafetyTimerRef.current = setTimeout(() => {
+        clearTimeout(floorMuteTimeoutRef.current);
+        if (!didDisconnectRef.current && livekitRoomRef.current) {
+          didDisconnectRef.current = true;
+          livekitRoomRef.current.disconnect().catch(() => {});
+        }
+        audioElementsRef.current.forEach(el => el.remove());
+        audioElementsRef.current = [];
+      }, 0);
     };
   }, []);
 
-  // Turn changes (structured mode) drive forced mute independently of the
-  // user's own manual mute state.
-  useEffect(() => {
-    if (!isStructured) { setTurnMuted(false); return; }
-    setTurnMuted(!computeMyTurn(phase, isAgree));
-  }, [phase, isStructured, isAgree]);
-
-  // Apply the combined mic state (manual mute, turn-based mute, floor-grant
-  // mute) to the actual LiveKit track whenever any of them change.
+  // Apply the combined mic state (manual mute, pre-start forced mute,
+  // floor-grant mute) to the actual LiveKit track whenever any of them change.
   useEffect(() => {
     if (!connected || !livekitRoomRef.current) return;
-    const enabled = !userMuted && !turnMuted && !floorMuted;
+    const enabled = !userMuted && !preStartMuted && !floorMuted;
     livekitRoomRef.current.localParticipant.setMicrophoneEnabled(enabled).catch(() => {});
-  }, [userMuted, turnMuted, floorMuted, connected]);
+  }, [userMuted, preStartMuted, floorMuted, connected]);
 
   useEffect(() => {
     if (!livekitRoom) return;
@@ -252,13 +261,13 @@ export function DebateRoom({
     // mount again) on the same component instance. Because setup is async,
     // the *first* (phantom) invocation's cleanup would otherwise fire before
     // any of its awaits resolve, and by the time they do, it would go on to
-    // register a second, duplicate set of event listeners and a second
-    // structured-phase timer chain on the very same long-lived `livekitRoom`
-    // object — two independent chains fighting over one set of React state
-    // ends up looking like "phases never advance." `gen` is a fresh object
-    // per invocation so cleanup can cancel *this* invocation specifically,
-    // and setup checks it after every await before doing anything observable.
-    const gen = { cancelled: false, listeners: [], phaseTimers: [] };
+    // register a second, duplicate set of event listeners on the very same
+    // long-lived `livekitRoom` object — two independent listener sets
+    // fighting over one set of React state ends up double-firing handlers.
+    // `gen` is a fresh object per invocation so cleanup can cancel *this*
+    // invocation specifically, and setup checks it after every await before
+    // doing anything observable.
+    const gen = { cancelled: false, listeners: [] };
 
     function on(event, handler) {
       livekitRoom.on(event, handler);
@@ -271,8 +280,8 @@ export function DebateRoom({
         if (gen.cancelled) return;
 
         // Always acquire/publish the mic track first — the reactive effect
-        // below applies the correct turn/floor/manual-mute state as soon as
-        // `connected` flips true, immediately after.
+        // below applies the correct pre-start/floor/manual-mute state as soon
+        // as `connected` flips true, immediately after.
         await enableMicWithRetry(livekitRoom);
         if (gen.cancelled) return;
         setConnected(true);
@@ -320,30 +329,22 @@ export function DebateRoom({
           setTimeout(() => performLeave(), 3000);
         };
 
-        function broadcastPhase(nextPhase, endsAt) {
-          sendData(livekitRoomRef.current, { t: 'phase', phase: nextPhase, endsAt });
-        }
+        // The other side ending the call deletes the LiveKit room server-side
+        // (see deleteLiveKitRoom in the /end route), which force-disconnects
+        // this client at the *room* level — LiveKit doesn't reliably also
+        // emit ParticipantDisconnected for the peer first, so without this
+        // handler the UI could be left stuck on whatever screen it was on.
+        // didLeaveRef guards against double-handling when *I'm* the one who
+        // just called performLeave() myself (that also disconnects the room).
+        const handleDisconnected = () => {
+          if (didLeaveRef.current) return;
+          setOpponentLeft(true);
+          setRemoteSpeaking(false);
+          setTimeout(() => performLeave(), 3000);
+        };
 
-        function scheduleStructuredPhases() {
-          const agreeEndsAt = Date.now() + OPENING_STATEMENT_SECONDS * 1000;
-          setPhase('opening_agree');
-          setPhaseEndsAt(agreeEndsAt);
-          broadcastPhase('opening_agree', agreeEndsAt);
-
-          gen.phaseTimers.push(setTimeout(() => {
-            if (gen.cancelled) return;
-            const disagreeEndsAt = Date.now() + OPENING_STATEMENT_SECONDS * 1000;
-            setPhase('opening_disagree');
-            setPhaseEndsAt(disagreeEndsAt);
-            broadcastPhase('opening_disagree', disagreeEndsAt);
-
-            gen.phaseTimers.push(setTimeout(() => {
-              if (gen.cancelled) return;
-              setPhase('open_discussion');
-              setPhaseEndsAt(null);
-              broadcastPhase('open_discussion', null);
-            }, OPENING_STATEMENT_SECONDS * 1000));
-          }, OPENING_STATEMENT_SECONDS * 1000));
+        function broadcastReady() {
+          sendData(livekitRoomRef.current, { t: 'ready' });
         }
 
         function handleFloorGrantReceived() {
@@ -360,22 +361,23 @@ export function DebateRoom({
           if (!isRemote(participant)) return;
           let msg;
           try { msg = JSON.parse(decoder.decode(payload)); } catch (_) { return; }
-          if (msg.t === 'phase') {
-            setPhase(msg.phase);
-            setPhaseEndsAt(msg.endsAt);
+          if (msg.t === 'ready') {
+            setRemoteReady(true);
           } else if (msg.t === 'floor') {
             handleFloorGrantReceived();
           }
         };
 
         const handleParticipantConnected = () => {
-          // Late joiner / reconnect — resync them to whatever phase we're in.
-          if (isAuthority) broadcastPhase(phaseRef.current, phaseEndsAtRef.current);
+          // Late joiner / reconnect — if I already clicked Start, resend it so
+          // they pick up my ready state (they weren't listening when I first sent it).
+          if (localReadyRef.current) broadcastReady();
         };
 
         on(RoomEvent.TrackSubscribed, handleTrackSubscribed);
         on(RoomEvent.TrackUnsubscribed, handleTrackUnsubscribed);
         on(RoomEvent.ActiveSpeakersChanged, handleActiveSpeakers);
+        on(RoomEvent.Disconnected, handleDisconnected);
         on(RoomEvent.TrackMuted, handleTrackMuted);
         on(RoomEvent.TrackUnmuted, handleTrackUnmuted);
         on(RoomEvent.ParticipantDisconnected, handleParticipantDisconnected);
@@ -387,8 +389,6 @@ export function DebateRoom({
             if (pub.track?.kind === Track.Kind.Audio) handleTrackSubscribed(pub.track, pub, participant);
           });
         });
-
-        if (isAuthority) scheduleStructuredPhases();
       } catch (err) {
         if (!gen.cancelled) {
           console.error('[DebateRoom]', err);
@@ -400,14 +400,19 @@ export function DebateRoom({
 
     return () => {
       gen.cancelled = true;
-      gen.phaseTimers.forEach(clearTimeout);
       gen.listeners.forEach(([event, handler]) => livekitRoom.off(event, handler));
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [livekitRoom]);
 
+  function handleStartConversation() {
+    if (localReady) return;
+    setLocalReady(true);
+    sendData(livekitRoomRef.current, { t: 'ready' });
+  }
+
   function toggleMute() {
-    if (turnMuted || floorMuted) return; // not your turn / floor-muted — can't override
+    if (preStartMuted || floorMuted) return; // not started yet / floor-muted — can't override
     setUserMuted(m => !m);
   }
 
@@ -434,40 +439,54 @@ export function DebateRoom({
     }
   }
 
-  const youMuted = userMuted || turnMuted || floorMuted;
+  const youMuted = userMuted || preStartMuted || floorMuted;
+  const isWaiting = phase !== 'open_discussion';
 
   function phaseLabel() {
-    if (!isStructured) return 'Open Discussion';
-    if (phase === 'opening_agree')    return `Opening Statement – ${isAgree ? 'You' : displayOpponent}`;
-    if (phase === 'opening_disagree') return `Opening Statement – ${!isAgree ? 'You' : displayOpponent}`;
-    return 'Open Discussion';
+    if (!isWaiting) return 'Open Discussion';
+    if (localReady && remoteReady) return 'Starting…';
+    return 'Waiting to Start';
   }
 
   const participants = [
     {
       label: 'You', name: 'You', stance, isMuted: youMuted, isYou: true,
       borderColor: C.purple, speaking: localSpeaking, level: localLevel,
-      isGone: false, speakingSeconds: localSpeakingSeconds,
+      isGone: false, speakingSeconds: localSpeakingSeconds, ready: localReady,
     },
     {
-      label: 'Opponent', name: displayOpponent, stance: stance === 'Agree' ? 'Disagree' : 'Agree',
+      label: 'Opponent', name: displayOpponent, stance: stance ? (stance === 'Agree' ? 'Disagree' : 'Agree') : null,
       isMuted: remoteMuted, isYou: false, borderColor: opponentLeft ? C.grayDim : C.red,
       speaking: remoteSpeaking, level: remoteLevel, isGone: opponentLeft,
-      speakingSeconds: remoteSpeakingSeconds,
+      speakingSeconds: remoteSpeakingSeconds, ready: remoteReady,
     },
   ];
 
   return (
     <div
       className="bg-p-bg flex flex-col"
-      style={{ paddingTop: 58, paddingLeft: isMobile ? 0 : 220, height: '100vh' }}
+      style={{ paddingTop: 58, paddingLeft: isMobile || guestMode ? 0 : 220, height: '100vh' }}
     >
-      <TopNav navigate={confirmedNavigate} />
-      {/* Sidebar gates both its nav items and Logout via beforeAction itself
-          (Logout doesn't go through `navigate` at all), so it gets the raw
-          navigate here — wrapping it in confirmedNavigate too would show the
-          confirmation modal twice. */}
-      {!isMobile && <Sidebar navigate={navigate} activePage="live" beforeAction={requestConfirmation} />}
+      {guestMode ? (
+        <div
+          className="fixed top-0 left-0 right-0 z-[100] flex items-center px-5 border-b border-p-border bg-p-sidebar"
+          style={{ height: 58 }}
+        >
+          <Logo size={24} textSize={16} />
+          <span className="ml-auto text-p-gray-light text-[11px] font-sans font-semibold rounded-full px-2.5 py-1" style={{ background: C.bgInput }}>
+            Guest
+          </span>
+        </div>
+      ) : (
+        <>
+          <TopNav navigate={confirmedNavigate} />
+          {/* Sidebar gates both its nav items and Logout via beforeAction itself
+              (Logout doesn't go through `navigate` at all), so it gets the raw
+              navigate here — wrapping it in confirmedNavigate too would show the
+              confirmation modal twice. */}
+          {!isMobile && <Sidebar navigate={navigate} activePage="live" beforeAction={requestConfirmation} />}
+        </>
+      )}
 
       {/* Opponent-left banner */}
       {opponentLeft && (
@@ -524,9 +543,11 @@ export function DebateRoom({
           <span className="text-p-white text-sm font-semibold font-sans">{statement}</span>
         </div>
         <div className="flex items-center gap-4">
-          <span className="text-p-gray-light text-[13px] font-sans">
-            Your Stance: <span className="font-bold" style={{ color: stance === 'Agree' ? C.green : C.red }}>{stance}</span>
-          </span>
+          {stance && (
+            <span className="text-p-gray-light text-[13px] font-sans">
+              Your Stance: <span className="font-bold" style={{ color: stance === 'Agree' ? C.green : C.red }}>{stance}</span>
+            </span>
+          )}
           <span className="text-p-gray-light text-[13px] font-sans flex items-center gap-1">
             <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
             {fmt(elapsed)}
@@ -537,7 +558,7 @@ export function DebateRoom({
       {/* Phase bar */}
       <div className="flex items-center justify-between gap-2.5 px-6 py-2 bg-p-purple shrink-0">
         <span className="text-p-white text-[13px] font-semibold font-sans">
-          {phaseLabel()}{phaseRemaining != null ? ` — ${fmt(phaseRemaining)}` : ''}
+          {phaseLabel()}
         </span>
         <div className="flex items-center gap-1.5">
           <div className="w-[7px] h-[7px] rounded-full animate-pulse-soft" style={{ background: connected ? '#4ade80' : '#fff' }} />
@@ -604,15 +625,23 @@ export function DebateRoom({
               <div className="flex justify-between items-center mt-1">
                 <div className="flex gap-3">
                   <span className="text-p-gray text-[11px] font-sans">
-                    {p.isGone ? 'Disconnected' : `Speaking Time: ${fmt(p.speakingSeconds)}`}
+                    {p.isGone ? 'Disconnected' : isWaiting ? 'Not started yet' : `Speaking Time: ${fmt(p.speakingSeconds)}`}
                   </span>
-                  {!p.isGone && (
+                  {!p.isGone && p.stance && (
                     <span className="text-[11px] font-semibold font-sans" style={{ color: p.stance === 'Agree' ? C.green : C.red }}>
                       {p.stance}
                     </span>
                   )}
                 </div>
-                {!p.isGone && (
+                {!p.isGone && isWaiting && (
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-[7px] h-[7px] rounded-full" style={{ background: p.ready ? C.green : C.grayDim }} />
+                    <span className="text-[11px] font-semibold font-sans" style={{ color: p.ready ? C.green : C.grayLight }}>
+                      {p.ready ? 'Ready' : 'Waiting…'}
+                    </span>
+                  </div>
+                )}
+                {!p.isGone && !isWaiting && (
                   <div className="flex items-center gap-1">
                     {p.isMuted
                       ? <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke={C.red} strokeWidth="2"><line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
@@ -642,43 +671,69 @@ export function DebateRoom({
       >
         {!isMobile && (
           <div className="flex gap-2.5">
-            <button
-              onClick={handleRaiseHand}
-              disabled={floorState !== 'idle'}
-              className="flex items-center justify-center gap-1.5 font-sans font-semibold text-[13px] py-[9px] px-4 rounded-[10px] border-none cursor-pointer text-p-white disabled:cursor-not-allowed"
-              style={{ background: floorState !== 'idle' ? `${C.purple}44` : C.purple }}
-            >
-              ✋ {floorState === 'cooldown' ? `Available in ${fmt(floorRemaining)}` : 'Raise Hand'}
-            </button>
-            <button
-              onClick={handleConnect}
-              disabled={connectState !== 'idle' || !matchId}
-              className="flex items-center justify-center gap-1.5 font-sans font-semibold text-[13px] py-[9px] px-4 rounded-[10px] cursor-pointer border disabled:cursor-not-allowed"
-              style={{
-                background: connectState === 'sent' ? `${C.green}22` : C.bgInput,
-                color:      connectState === 'sent' ? C.green : C.grayLight,
-                borderColor: connectState === 'sent' ? C.green : C.border,
-              }}
-            >
-              {connectState === 'sent' ? '✓ Request Sent' : connectState === 'sending' ? 'Sending…' : '🤝 Connect'}
-            </button>
+            {isWaiting ? (
+              <button
+                onClick={handleStartConversation}
+                disabled={localReady}
+                className="flex items-center justify-center gap-1.5 font-sans font-semibold text-[13px] py-[9px] px-4 rounded-[10px] border-none cursor-pointer text-p-white disabled:cursor-not-allowed"
+                style={{ background: localReady ? `${C.purple}44` : C.purple }}
+              >
+                {localReady ? `Waiting for ${displayOpponent}…` : '▶ Start Conversation'}
+              </button>
+            ) : (
+              <>
+                <button
+                  onClick={handleRaiseHand}
+                  disabled={floorState !== 'idle'}
+                  className="flex items-center justify-center gap-1.5 font-sans font-semibold text-[13px] py-[9px] px-4 rounded-[10px] border-none cursor-pointer text-p-white disabled:cursor-not-allowed"
+                  style={{ background: floorState !== 'idle' ? `${C.purple}44` : C.purple }}
+                >
+                  ✋ {floorState === 'cooldown' ? `Available in ${fmt(floorRemaining)}` : 'Raise Hand'}
+                </button>
+                {canConnect && (
+                  <button
+                    onClick={handleConnect}
+                    disabled={connectState !== 'idle' || !matchId}
+                    className="flex items-center justify-center gap-1.5 font-sans font-semibold text-[13px] py-[9px] px-4 rounded-[10px] cursor-pointer border disabled:cursor-not-allowed"
+                    style={{
+                      background: connectState === 'sent' ? `${C.green}22` : C.bgInput,
+                      color:      connectState === 'sent' ? C.green : C.grayLight,
+                      borderColor: connectState === 'sent' ? C.green : C.border,
+                    }}
+                  >
+                    {connectState === 'sent' ? '✓ Request Sent' : connectState === 'sending' ? 'Sending…' : '🤝 Connect'}
+                  </button>
+                )}
+              </>
+            )}
           </div>
         )}
 
         <div className="flex gap-2 flex-wrap justify-center">
           {isMobile && (
-            <button
-              onClick={handleRaiseHand}
-              disabled={floorState !== 'idle'}
-              className="flex items-center justify-center gap-1 font-sans font-semibold text-[12px] py-[9px] px-3.5 rounded-[10px] border-none cursor-pointer text-p-white disabled:cursor-not-allowed"
-              style={{ background: floorState !== 'idle' ? `${C.purple}44` : C.purple }}
-            >
-              ✋ {floorState === 'cooldown' ? fmt(floorRemaining) : 'Raise'}
-            </button>
+            isWaiting ? (
+              <button
+                onClick={handleStartConversation}
+                disabled={localReady}
+                className="flex items-center justify-center gap-1 font-sans font-semibold text-[12px] py-[9px] px-3.5 rounded-[10px] border-none cursor-pointer text-p-white disabled:cursor-not-allowed"
+                style={{ background: localReady ? `${C.purple}44` : C.purple }}
+              >
+                {localReady ? 'Waiting…' : '▶ Start'}
+              </button>
+            ) : (
+              <button
+                onClick={handleRaiseHand}
+                disabled={floorState !== 'idle'}
+                className="flex items-center justify-center gap-1 font-sans font-semibold text-[12px] py-[9px] px-3.5 rounded-[10px] border-none cursor-pointer text-p-white disabled:cursor-not-allowed"
+                style={{ background: floorState !== 'idle' ? `${C.purple}44` : C.purple }}
+              >
+                ✋ {floorState === 'cooldown' ? fmt(floorRemaining) : 'Raise'}
+              </button>
+            )
           )}
           <button
             onClick={toggleMute}
-            disabled={turnMuted || floorMuted}
+            disabled={preStartMuted || floorMuted}
             className="flex items-center justify-center font-sans font-semibold rounded-[10px] border cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
             style={{
               padding:     isMobile ? '9px 14px' : '9px 14px',
@@ -722,7 +777,7 @@ export function DebateRoom({
       {showEndConfirm && (
         <div className="fixed inset-0 bg-black/75 flex items-center justify-center z-[200]">
           <div className="bg-p-card border border-p-border rounded-2xl p-8 w-[340px] text-center">
-            <h3 className="text-p-white font-heading text-[18px] m-0 mb-2.5">End Debate?</h3>
+            <h3 className="text-p-white font-heading text-[18px] m-0 mb-2.5">End Conversation?</h3>
             <p className="text-p-gray text-[13px] font-sans m-0 mb-6 leading-6">
               Are you sure you want to end this discussion? Leaving will end your participation.
             </p>
@@ -738,7 +793,7 @@ export function DebateRoom({
                 onClick={handleConfirmEnd}
                 className="flex-1 flex items-center justify-center font-sans font-semibold text-sm py-3 rounded-[10px] border-none cursor-pointer text-p-white bg-p-red"
               >
-                End Debate
+                End Conversation
               </button>
             </div>
           </div>

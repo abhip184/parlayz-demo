@@ -3,7 +3,7 @@
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { MobileBottomNav } from './MobileBottomNav';
 import { C, LIVE_DEBATES } from '@/lib/constants';
-import { getSupabaseClient } from '@/lib/db/client';
+import { performLogout } from '@/lib/auth/performLogout';
 
 const NAV_ITEMS = [
   {
@@ -11,7 +11,7 @@ const NAV_ITEMS = [
     icon: <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>,
   },
   {
-    label: 'Live Debates', page: 'live',
+    label: 'Live Conversations', page: 'live',
     icon: <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>,
   },
 ];
@@ -31,18 +31,7 @@ export function Sidebar({ navigate, activePage, beforeAction }) {
 
   async function handleLogout() {
     if (beforeAction && !(await beforeAction())) return;
-
-    // Best-effort: don't leave a "waiting" queue row behind if the user logs
-    // out mid-search. Fire-and-forget — logout shouldn't wait on this.
-    fetch('/api/matches/leave-queue', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: '{}',
-    }).catch(() => {});
-
-    const supabase = getSupabaseClient();
-    await supabase.auth.signOut();
-    // App's onAuthStateChange listener handles the redirect to 'landing'
+    await performLogout();
   }
 
   return (
@@ -109,7 +98,8 @@ export function Sidebar({ navigate, activePage, beforeAction }) {
       <div className="px-3.5">
         <button
           onClick={handleLogout}
-          className="flex items-center gap-2.5 px-3 py-[9px] rounded-lg text-[13px] font-sans text-p-gray bg-transparent border-none cursor-pointer w-full"
+          className="flex items-center justify-center gap-2.5 px-3 py-[9px] rounded-lg text-[13px] font-sans font-semibold text-p-white bg-p-purple border-none cursor-pointer w-full"
+          style={{ boxShadow: `0 0 16px ${C.purple}44` }}
         >
           <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
