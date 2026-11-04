@@ -6,8 +6,6 @@ node_modules
 out
 
 # Environment files — never commit secrets
-.env
-.env.*
 !.env.example
 
 # Logs
@@ -18,7 +16,6 @@ yarn-error.log*
 pnpm-debug.log*
 
 # Editor
-.vscode/*
 !.vscode/extensions.json
 .idea
 .DS_Store
@@ -27,3 +24,4 @@ pnpm-debug.log*
 *.njsproj
 *.sln
 *.sw?
+config.bat
