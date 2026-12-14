@@ -6,7 +6,7 @@ import { TopNav } from '@/components/layout/TopNav';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { Logo } from '@/components/layout/Logo';
 import { SpeakRipples } from '@/components/ui/SpeakRipples';
-import { C, FLOOR_MUTE_SECONDS, FLOOR_REQUEST_COOLDOWN_SECONDS } from '@/lib/constants';
+import { C, FLOOR_MUTE_SECONDS, FLOOR_REQUEST_COOLDOWN_SECONDS, stanceColor } from '@/lib/constants';
 
 function fmt(s) {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
@@ -39,7 +39,7 @@ function sendData(room, msg) {
 }
 
 export function DebateRoom({
-  navigate, category, statement, stance,
+  navigate, category, statement, stance, opponentStance,
   livekitRoom, opponentName, matchId, userId, onLeave,
   // guestMode: rendered for a no-account guest who joined via a public
   // invite link — no TopNav/Sidebar chrome (nothing to navigate to), and no
@@ -455,8 +455,8 @@ export function DebateRoom({
       isGone: false, speakingSeconds: localSpeakingSeconds, ready: localReady,
     },
     {
-      label: 'Opponent', name: displayOpponent, stance: stance ? (stance === 'Agree' ? 'Disagree' : 'Agree') : null,
-      isMuted: remoteMuted, isYou: false, borderColor: opponentLeft ? C.grayDim : C.red,
+      label: 'Opponent', name: displayOpponent, stance: opponentStance ?? null,
+      isMuted: remoteMuted, isYou: false, borderColor: opponentLeft ? C.grayDim : stanceColor(opponentStance),
       speaking: remoteSpeaking, level: remoteLevel, isGone: opponentLeft,
       speakingSeconds: remoteSpeakingSeconds, ready: remoteReady,
     },
@@ -545,7 +545,7 @@ export function DebateRoom({
         <div className="flex items-center gap-4">
           {stance && (
             <span className="text-p-gray-light text-[13px] font-sans">
-              Your Stance: <span className="font-bold" style={{ color: stance === 'Agree' ? C.green : C.red }}>{stance}</span>
+              Your Stance: <span className="font-bold" style={{ color: stanceColor(stance) }}>{stance}</span>
             </span>
           )}
           <span className="text-p-gray-light text-[13px] font-sans flex items-center gap-1">
@@ -628,7 +628,7 @@ export function DebateRoom({
                     {p.isGone ? 'Disconnected' : isWaiting ? 'Not started yet' : `Speaking Time: ${fmt(p.speakingSeconds)}`}
                   </span>
                   {!p.isGone && p.stance && (
-                    <span className="text-[11px] font-semibold font-sans" style={{ color: p.stance === 'Agree' ? C.green : C.red }}>
+                    <span className="text-[11px] font-semibold font-sans" style={{ color: stanceColor(p.stance) }}>
                       {p.stance}
                     </span>
                   )}

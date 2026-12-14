@@ -14,6 +14,7 @@ import { InviteHostPage }  from '@/components/pages/InviteHostPage';
 import { GuestConversationPage } from '@/components/pages/GuestConversationPage';
 import { DebateRoom }      from '@/components/pages/DebateRoom';
 import { RatingPage }      from '@/components/pages/RatingPage';
+import { AdminPage }       from '@/components/pages/AdminPage';
 import { AuthContext }     from '@/lib/context/AuthContext';
 import { getSupabaseClient } from '@/lib/db/client';
 import { MIN_RATED_DEBATE_SECONDS } from '@/lib/constants';
@@ -182,6 +183,7 @@ export default function App() {
         {page === 'categories' && <CategoriesPage navigate={navigate} />}
         {page === 'statements' && <StatementsPage navigate={navigate} category={pageProps.category} />}
         {page === 'live' && <LiveDebatesPage navigate={navigate} />}
+        {page === 'admin' && <AdminPage navigate={navigate} />}
         {page === 'matchmaking' && (
           <MatchmakingPage
             navigate={navigate}
@@ -216,6 +218,7 @@ export default function App() {
             stance={pageProps.stance}
             livekitRoom={livekitRoom}
             opponentName={opponentName}
+            opponentStance={matchContext?.opponentStance}
             matchId={matchContext?.matchId}
             userId={userId}
             canConnect={!!matchContext?.opponentId}

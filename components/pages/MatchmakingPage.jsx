@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { TopNav } from '@/components/layout/TopNav';
 import { Sidebar } from '@/components/layout/Sidebar';
-import { C } from '@/lib/constants';
+import { C, stanceColor } from '@/lib/constants';
 
 const POLL_INTERVAL_MS = 2000;
 
@@ -118,8 +118,13 @@ export function MatchmakingPage({
           state.room = room;
 
           onMatchFound(room, result.opponent_username || 'Opponent', {
-            matchId:    result.match_id,
-            opponentId: result.opponent_id,
+            matchId:        result.match_id,
+            opponentId:     result.opponent_id,
+            // DB returns lowercase ('agree'/'disagree'/'neutral') — the UI
+            // convention everywhere else is capitalized ('Agree'/'Neutral').
+            opponentStance: result.opponent_stance
+              ? result.opponent_stance[0].toUpperCase() + result.opponent_stance.slice(1)
+              : null,
             category,
           });
 
@@ -176,7 +181,7 @@ export function MatchmakingPage({
   const ROWS = [
     { label: 'Topic',    value: category,       color: C.white },
     { label: 'Question', value: statement,       color: C.white },
-    { label: 'Stance',   value: stance,          color: stance === 'Agree' ? C.green : C.red },
+    { label: 'Stance',   value: stance,          color: stanceColor(stance) },
     { label: 'Mode',     value: 'Ranked 1v1',    color: C.white },
   ];
 
@@ -234,7 +239,7 @@ export function MatchmakingPage({
             </p>
             {!isFound && (
               <p className="text-p-gray text-[12px] font-sans m-0 text-center">
-                Ask your opponent to join the same statement with the opposite stance
+                Ask someone to join the same statement with a compatible stance
               </p>
             )}
             {!isFound && (

@@ -1,12 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { TopNav } from '@/components/layout/TopNav';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { useStatements } from '@/lib/query/useStatements';
 import { useAppAuth } from '@/lib/context/AuthContext';
 import { C } from '@/lib/constants';
+
+const NEUTRAL_BTN_STYLE = { background: C.bgInput, borderColor: C.purpleBorder, color: C.purpleLight };
 
 // Groups statement indices into a staggered row pattern: a top pair, a single
 // centered bubble (pushed lower, between the two rows), then a bottom pair —
@@ -40,7 +42,7 @@ function Bubble({ text, isSelected, onSelect, onDeselect, onStance }) {
           background: C.bgCardHover,
           borderColor: C.purpleBorder,
           padding: '22px 26px',
-          width: 320,
+          width: 340,
           boxShadow: `0 0 28px ${C.purple}3a`,
         }}
       >
@@ -57,17 +59,24 @@ function Bubble({ text, isSelected, onSelect, onDeselect, onStance }) {
         >
           {text}
         </p>
-        <div className="flex gap-2.5 mt-4">
+        <div className="flex gap-2 mt-4">
           <button
             onClick={() => onStance('Agree')}
-            className="flex-1 flex items-center justify-center font-sans font-semibold text-[13px] py-[9px] px-6 rounded-[10px] border-none cursor-pointer text-p-white bg-p-green"
+            className="flex-1 flex items-center justify-center font-sans font-semibold text-[13px] py-[9px] px-3 rounded-[10px] border-none cursor-pointer text-p-white bg-p-green"
             style={{ boxShadow: `0 0 16px ${C.green}44` }}
           >
             Agree
           </button>
           <button
+            onClick={() => onStance('Neutral')}
+            className="flex-1 flex items-center justify-center font-sans font-semibold text-[13px] py-[9px] px-3 rounded-[10px] border cursor-pointer"
+            style={NEUTRAL_BTN_STYLE}
+          >
+            Neutral
+          </button>
+          <button
             onClick={() => onStance('Disagree')}
-            className="flex-1 flex items-center justify-center font-sans font-semibold text-[13px] py-[9px] px-6 rounded-[10px] border-none cursor-pointer text-p-white bg-p-red"
+            className="flex-1 flex items-center justify-center font-sans font-semibold text-[13px] py-[9px] px-3 rounded-[10px] border-none cursor-pointer text-p-white bg-p-red"
             style={{ boxShadow: `0 0 16px ${C.red}44` }}
           >
             Disagree
@@ -97,6 +106,7 @@ function Bubble({ text, isSelected, onSelect, onDeselect, onStance }) {
 
 export function StatementsPage({ navigate, category = 'Technology' }) {
   const [selectedId, setSelectedId] = useState(null);
+  const [selectedText, setSelectedText] = useState(null);
   const isMobile = useIsMobile();
   const { profile } = useAppAuth();
   const { data: statementsData = [], isPlaceholderData, isError, refetch, isRefetching } = useStatements(category);
@@ -105,7 +115,22 @@ export function StatementsPage({ navigate, category = 'Technology' }) {
   const statements = statementsData.map((s, i) => (
     typeof s === 'string' ? { id: String(i), text: s } : { id: s.id, text: s.text }
   ));
-  const selectedStatement = statements.find(s => s.id === selectedId) ?? null;
+  // The fallback placeholderData (shown while the real fetch is in flight)
+  // uses fake sequential ids that don't exist once real DB rows replace it.
+  // If the user selected a statement during that window, re-resolve the
+  // selection by its text so it survives the swap instead of silently
+  // resolving to null (which made every stance button a dead click).
+  const selectedStatement = statements.find(s => s.id === selectedId)
+    ?? (selectedText ? statements.find(s => s.text === selectedText) ?? null : null);
+
+  useEffect(() => {
+    if (selectedStatement && selectedStatement.id !== selectedId) {
+      setSelectedId(selectedStatement.id);
+    }
+  }, [selectedStatement, selectedId]);
+
+  const selectStatement = (stmt) => { setSelectedId(stmt.id); setSelectedText(stmt.text); };
+  const clearSelection = () => { setSelectedId(null); setSelectedText(null); };
 
   const handleStance = (stance) => {
     if (!selectedStatement || isPlaceholderData) return; // real statement id not loaded yet
@@ -176,7 +201,7 @@ export function StatementsPage({ navigate, category = 'Technology' }) {
               return (
                 <div
                   key={stmt.id}
-                  onClick={() => setSelectedId(isSelected ? null : stmt.id)}
+                  onClick={() => (isSelected ? clearSelection() : selectStatement(stmt))}
                   className="rounded-xl cursor-pointer transition-all border"
                   style={{
                     background:  isSelected ? C.bgCardHover : C.bgCard,
@@ -192,17 +217,24 @@ export function StatementsPage({ navigate, category = 'Technology' }) {
                     {stmt.text}
                   </p>
                   {isSelected && (
-                    <div className="flex gap-2.5 mt-3.5">
+                    <div className="flex gap-2 mt-3.5">
                       <button
                         onClick={e => { e.stopPropagation(); handleStance('Agree'); }}
-                        className="flex-1 flex items-center justify-center font-sans font-semibold text-[13px] py-[9px] px-6 rounded-[10px] border-none cursor-pointer text-p-white bg-p-green"
+                        className="flex-1 flex items-center justify-center font-sans font-semibold text-[13px] py-[9px] px-3 rounded-[10px] border-none cursor-pointer text-p-white bg-p-green"
                         style={{ boxShadow: `0 0 16px ${C.green}44` }}
                       >
                         Agree
                       </button>
                       <button
+                        onClick={e => { e.stopPropagation(); handleStance('Neutral'); }}
+                        className="flex-1 flex items-center justify-center font-sans font-semibold text-[13px] py-[9px] px-3 rounded-[10px] border cursor-pointer"
+                        style={NEUTRAL_BTN_STYLE}
+                      >
+                        Neutral
+                      </button>
+                      <button
                         onClick={e => { e.stopPropagation(); handleStance('Disagree'); }}
-                        className="flex-1 flex items-center justify-center font-sans font-semibold text-[13px] py-[9px] px-6 rounded-[10px] border-none cursor-pointer text-p-white bg-p-red"
+                        className="flex-1 flex items-center justify-center font-sans font-semibold text-[13px] py-[9px] px-3 rounded-[10px] border-none cursor-pointer text-p-white bg-p-red"
                         style={{ boxShadow: `0 0 16px ${C.red}44` }}
                       >
                         Disagree
@@ -231,8 +263,8 @@ export function StatementsPage({ navigate, category = 'Technology' }) {
                       key={stmt.id}
                       text={stmt.text}
                       isSelected={isSelected}
-                      onSelect={() => setSelectedId(stmt.id)}
-                      onDeselect={() => setSelectedId(null)}
+                      onSelect={() => selectStatement(stmt)}
+                      onDeselect={clearSelection}
                       onStance={handleStance}
                     />
                   );

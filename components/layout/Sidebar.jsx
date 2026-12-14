@@ -4,6 +4,7 @@ import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { MobileBottomNav } from './MobileBottomNav';
 import { C, LIVE_DEBATES } from '@/lib/constants';
 import { performLogout } from '@/lib/auth/performLogout';
+import { useAppAuth } from '@/lib/context/AuthContext';
 
 const NAV_ITEMS = [
   {
@@ -20,7 +21,15 @@ const ACCENT_COLORS = ['#7c3aed', '#065f46', '#1e3a5f'];
 
 export function Sidebar({ navigate, activePage, beforeAction }) {
   const isMobile = useIsMobile();
+  const { profile } = useAppAuth();
   if (isMobile) return <MobileBottomNav navigate={navigate} activePage={activePage} beforeAction={beforeAction} />;
+
+  const navItems = profile?.is_admin
+    ? [...NAV_ITEMS, {
+        label: 'Admin', page: 'admin',
+        icon: <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>,
+      }]
+    : NAV_ITEMS;
 
   // beforeAction lets a page (e.g. an active Debate Room) gate navigation and
   // logout behind its own confirmation modal — resolves false to abort.
@@ -40,7 +49,7 @@ export function Sidebar({ navigate, activePage, beforeAction }) {
 
       {/* Main nav */}
       <div className="flex flex-col gap-1 px-3.5">
-        {NAV_ITEMS.map(({ label, page, icon }) => {
+        {navItems.map(({ label, page, icon }) => {
           const active = activePage === page;
           return (
             <button

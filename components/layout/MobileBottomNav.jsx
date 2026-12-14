@@ -2,6 +2,7 @@
 
 import { C } from '@/lib/constants';
 import { performLogout } from '@/lib/auth/performLogout';
+import { useAppAuth } from '@/lib/context/AuthContext';
 
 const ITEMS = [
   {
@@ -14,6 +15,11 @@ const ITEMS = [
   },
 ];
 
+const ADMIN_ITEM = {
+  label: 'Admin', page: 'admin',
+  icon: <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>,
+};
+
 const LOGOUT_ICON = (
   <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
     <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
@@ -21,6 +27,9 @@ const LOGOUT_ICON = (
 );
 
 export function MobileBottomNav({ navigate, activePage, beforeAction }) {
+  const { profile } = useAppAuth();
+  const items = profile?.is_admin ? [...ITEMS, ADMIN_ITEM] : ITEMS;
+
   async function go(page) {
     if (beforeAction && !(await beforeAction())) return;
     navigate(page);
@@ -34,7 +43,7 @@ export function MobileBottomNav({ navigate, activePage, beforeAction }) {
   return (
     <div className="fixed bottom-0 left-0 right-0 z-[100] flex items-center border-t border-p-border bg-p-sidebar"
       style={{ height: 58, paddingBottom: 'env(safe-area-inset-bottom)' }}>
-      {ITEMS.map(({ label, page, icon }) => {
+      {items.map(({ label, page, icon }) => {
         const active = activePage === page;
         return (
           <button

@@ -10,6 +10,12 @@ import { Sidebar } from '@/components/layout/Sidebar';
 import { getSupabaseClient } from '@/lib/db/client';
 import { C, MIN_AGE } from '@/lib/constants';
 
+const STANCE_BADGE = {
+  agree:    { label: 'For',     color: C.green },
+  disagree: { label: 'Against', color: C.red },
+  neutral:  { label: 'Neutral', color: C.purpleLight },
+};
+
 // ── Avatar crop helpers ───────────────────────────────────────────────────────
 
 function initCrop(width, height) {
@@ -44,27 +50,11 @@ async function cropToBlob(img, pixelCrop) {
 
 // ── Rating breakdown ──────────────────────────────────────────────────────────
 
-function ReadOnlyStars({ value }) {
-  const rounded = Math.round(value);
-  return (
-    <div className="flex gap-0.5">
-      {[1, 2, 3, 4, 5].map(n => (
-        <span key={n} className="text-[15px]" style={{ color: n <= rounded ? C.purpleLight : C.grayDim }}>★</span>
-      ))}
-    </div>
-  );
-}
-
-function RatingRow({ label, value, count }) {
+function PointsRow({ label, points }) {
   return (
     <div className="flex items-center justify-between py-2">
       <span className="text-p-gray-light text-[13px] font-sans">{label}</span>
-      <div className="flex items-center gap-2">
-        <ReadOnlyStars value={value} />
-        <span className="text-p-white text-[13px] font-semibold font-sans w-8 text-right">
-          {count > 0 ? value.toFixed(1) : '—'}
-        </span>
-      </div>
+      <span className="text-p-white text-[13px] font-semibold font-sans">{points} pts</span>
     </div>
   );
 }
@@ -86,18 +76,17 @@ function MatchRow({ match }) {
             {match.category_name}
           </span>
         )}
-        <span
-          className="text-[10px] font-semibold font-sans px-2 py-0.5 rounded-full"
-          style={{
-            background: match.user_role === 'agree' ? `${C.green}20` : `${C.red}20`,
-            color:      match.user_role === 'agree' ? C.green : C.red,
-          }}
-        >
-          {match.user_role === 'agree' ? 'For' : 'Against'}
-        </span>
-        {match.user_won === true  && <span className="text-[10px] font-semibold font-sans px-2 py-0.5 rounded-full bg-emerald-950 text-p-green border border-emerald-800">Won</span>}
-        {match.user_won === false && <span className="text-[10px] font-semibold font-sans px-2 py-0.5 rounded-full bg-red-950 text-p-red border border-red-900">Lost</span>}
-        {match.user_won === null  && match.status === 'completed' && <span className="text-[10px] font-semibold font-sans px-2 py-0.5 rounded-full bg-p-input text-p-gray border border-p-border">Draw</span>}
+        {match.user_stance && (
+          <span
+            className="text-[10px] font-semibold font-sans px-2 py-0.5 rounded-full"
+            style={{
+              background: `${STANCE_BADGE[match.user_stance].color}20`,
+              color:      STANCE_BADGE[match.user_stance].color,
+            }}
+          >
+            {STANCE_BADGE[match.user_stance].label}
+          </span>
+        )}
         {match.status !== 'completed' && <span className="text-[10px] font-semibold font-sans px-2 py-0.5 rounded-full bg-p-input text-p-gray border border-p-border">{match.status}</span>}
         {dur && <span className="text-[10px] text-p-gray font-sans">{dur}</span>}
         <span className="text-[10px] text-p-gray font-sans ml-auto">{date}</span>
@@ -235,11 +224,9 @@ export function ProfilePage({ navigate, user, profile, onProfileUpdate }) {
   const initial     = displayName[0].toUpperCase();
   const avatarUrl   = profile?.avatar_url;
   const stats = [
-    { label: 'Elo',          value: profile?.elo_rating    ?? 1000 },
-    { label: 'Wins',         value: profile?.debates_won   ?? 0 },
-    { label: 'Conversations',value: profile?.debates_total ?? 0 },
+    { label: 'Conversations', value: profile?.conversationCount ?? 0 },
   ];
-  const rating = profile?.rating ?? { skill: 0, respectfulness: 0, count: 0 };
+  const rating = profile?.rating ?? { insightfulnessPoints: 0, respectfulnessPoints: 0, totalPoints: 0, count: 0 };
 
   // ── Render ────────────────────────────────────────────────────────────────
 
@@ -364,13 +351,16 @@ export function ProfilePage({ navigate, user, profile, onProfileUpdate }) {
 
         {/* ── Ratings ── */}
         <div className="bg-p-card border border-p-border rounded-2xl p-6 mb-5 animate-fade-up" style={{ animationDelay: '0.03s' }}>
-          <h2 className="text-p-white font-heading text-base font-bold mb-1 m-0">Ratings</h2>
+          <div className="flex items-center justify-between mb-1">
+            <h2 className="text-p-white font-heading text-base font-bold m-0">Ratings</h2>
+            <span className="text-p-purple-light font-heading text-xl font-bold">{rating.totalPoints} pts</span>
+          </div>
           <p className="text-p-gray text-[12px] font-sans m-0 mb-2">
-            {rating.count > 0 ? `From ${rating.count} conversation${rating.count === 1 ? '' : 's'}` : 'No ratings yet'}
+            {rating.count > 0 ? `From ${rating.count} conversation${rating.count === 1 ? '' : 's'}` : 'No ratings yet — have a conversation to start earning points'}
           </p>
           <div className="divide-y divide-p-border">
-            <RatingRow label="Skill" value={rating.skill} count={rating.count} />
-            <RatingRow label="Respectfulness" value={rating.respectfulness} count={rating.count} />
+            <PointsRow label="Insightfulness" points={rating.insightfulnessPoints} />
+            <PointsRow label="Respectfulness" points={rating.respectfulnessPoints} />
           </div>
         </div>
 

@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/db/server';
 import { getUserById, createUserProfile, updateUserProfile } from '@/lib/db/queries/users';
-import { getAverageRating } from '@/lib/db/queries/ratings';
+import { getRatingPoints } from '@/lib/db/queries/ratings';
+import { getConversationCount } from '@/lib/db/queries/matches';
 import { getSupabaseAdmin } from '@/lib/db/admin';
 
 export async function GET() {
@@ -28,9 +29,10 @@ export async function GET() {
       });
     }
 
-    const rating = await getAverageRating(user.id).catch(() => ({ skill: 0, respectfulness: 0, count: 0 }));
+    const rating = await getRatingPoints(user.id).catch(() => ({ insightfulnessPoints: 0, respectfulnessPoints: 0, totalPoints: 0, count: 0 }));
+    const conversationCount = await getConversationCount(user.id).catch(() => 0);
 
-    return NextResponse.json({ ...profile, rating });
+    return NextResponse.json({ ...profile, rating, conversationCount });
   } catch (err) {
     console.error('[GET /api/profile]', err.message);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
@@ -51,8 +53,9 @@ export async function PATCH(request) {
     if (body.avatarUrl !== undefined) updates.avatarUrl = body.avatarUrl;
 
     const profile = await updateUserProfile(user.id, updates);
-    const rating  = await getAverageRating(user.id).catch(() => ({ skill: 0, respectfulness: 0, count: 0 }));
-    return NextResponse.json({ ...profile, rating });
+    const rating  = await getRatingPoints(user.id).catch(() => ({ insightfulnessPoints: 0, respectfulnessPoints: 0, totalPoints: 0, count: 0 }));
+    const conversationCount = await getConversationCount(user.id).catch(() => 0);
+    return NextResponse.json({ ...profile, rating, conversationCount });
   } catch (err) {
     console.error('[PATCH /api/profile]', err.message);
     return NextResponse.json({ error: err.message }, { status: 500 });

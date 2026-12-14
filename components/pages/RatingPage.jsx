@@ -4,20 +4,21 @@ import { useState } from 'react';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { TopNav } from '@/components/layout/TopNav';
 import { Sidebar } from '@/components/layout/Sidebar';
-import { StarRating } from '@/components/ui/StarRating';
+import { ThumbsRating } from '@/components/ui/ThumbsRating';
 import { C } from '@/lib/constants';
 
 export function RatingPage({ navigate, opponentName, matchContext, category }) {
-  const [skill, setSkill]         = useState(0);
-  const [respect, setRespect]     = useState(0);
+  const [insightfulness, setInsightfulness] = useState(null);
+  const [respect, setRespect]     = useState(null);
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading]     = useState(false);
   const [error, setError]         = useState('');
   const isMobile = useIsMobile();
   const displayOpponent = opponentName || 'Your opponent';
+  const pointsGiven = (insightfulness ? 10 : 0) + (respect ? 10 : 0);
 
   async function handleSubmit() {
-    if (skill === 0 || respect === 0) {
+    if (insightfulness === null || respect === null) {
       setError('Please rate both categories before submitting.');
       return;
     }
@@ -35,7 +36,7 @@ export function RatingPage({ navigate, opponentName, matchContext, category }) {
         body:    JSON.stringify({
           matchId:        matchContext.matchId,
           ratedId:        matchContext.opponentId,
-          skill,
+          insightfulness,
           respectfulness: respect,
         }),
       });
@@ -99,13 +100,17 @@ export function RatingPage({ navigate, opponentName, matchContext, category }) {
 
           {!submitted ? (
             <>
+              <p className="text-p-gray text-[12px] font-sans -mt-1 mb-4">
+                A thumbs up gives {displayOpponent} +10 points in that category.
+              </p>
+
               {[
-                { label: 'Skill',          value: skill,   setter: setSkill },
-                { label: 'Respectfulness', value: respect, setter: setRespect },
+                { label: 'Insightfulness', value: insightfulness, setter: setInsightfulness },
+                { label: 'Respectfulness', value: respect,        setter: setRespect },
               ].map(({ label, value, setter }) => (
                 <div key={label} className="mb-5">
                   <div className="text-p-gray-light text-[13px] font-semibold font-sans mb-2">{label}</div>
-                  <StarRating value={value} onChange={setter} />
+                  <ThumbsRating value={value} onChange={setter} />
                 </div>
               ))}
 
@@ -122,7 +127,12 @@ export function RatingPage({ navigate, opponentName, matchContext, category }) {
             </>
           ) : (
             <div className="text-center py-2 pb-5">
-              <p className="text-p-green text-sm font-sans">✓ Rating saved successfully</p>
+              <p className="text-p-green text-sm font-sans m-0 mb-1">✓ Rating saved successfully</p>
+              <p className="text-p-gray text-[12px] font-sans m-0">
+                {pointsGiven > 0
+                  ? `You gave ${displayOpponent} +${pointsGiven} points.`
+                  : `Thanks for the honest feedback.`}
+              </p>
             </div>
           )}
 

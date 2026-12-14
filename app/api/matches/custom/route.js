@@ -23,7 +23,7 @@ export async function POST(request) {
     if (title.length > MAX_TITLE_LENGTH) {
       return NextResponse.json({ error: `Title must be ${MAX_TITLE_LENGTH} characters or fewer.` }, { status: 400 });
     }
-    const categoryId = getCategoryIdBySlug(category);
+    const categoryId = await getCategoryIdBySlug(category);
     if (!categoryId) return NextResponse.json({ error: 'Please choose a category.' }, { status: 400 });
 
     let statement;

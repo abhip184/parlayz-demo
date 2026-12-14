@@ -9,10 +9,10 @@ export async function POST(request) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { matchId, ratedId, skill, respectfulness } = await request.json();
-    if (!matchId || !ratedId || !skill || !respectfulness) {
+    const { matchId, ratedId, insightfulness, respectfulness } = await request.json();
+    if (!matchId || !ratedId || typeof insightfulness !== 'boolean' || typeof respectfulness !== 'boolean') {
       return NextResponse.json(
-        { error: 'matchId, ratedId, skill, and respectfulness are required' },
+        { error: 'matchId, ratedId, insightfulness, and respectfulness are required' },
         { status: 400 },
       );
     }
@@ -43,8 +43,8 @@ export async function POST(request) {
         matchId,
         raterId:       user.id,
         ratedId,
-        skill:          Number(skill),
-        respectfulness: Number(respectfulness),
+        insightfulness,
+        respectfulness,
       });
       return NextResponse.json(rating, { status: 201 });
     } catch (err) {
