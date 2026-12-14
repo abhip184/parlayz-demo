@@ -112,6 +112,15 @@ export default function App() {
     return () => subscription.unsubscribe();
   }, [fetchAndSetProfile]);
 
+  // profile is fetched once at login and otherwise only patched locally
+  // (onProfileUpdate) after an edit the user themselves made — it never
+  // picks up a rating an opponent submits after a debate. Refetch whenever
+  // the Profile page is opened so those points show up without a hard
+  // refresh (which was the only thing that worked before this effect).
+  useEffect(() => {
+    if (page === 'profile' && user) fetchAndSetProfile();
+  }, [page, user, fetchAndSetProfile]);
+
   // ── Debate lifecycle ────────────────────────────────────────────────────────
 
   const handleMatchFound = useCallback((room, oppName, ctx = null) => {

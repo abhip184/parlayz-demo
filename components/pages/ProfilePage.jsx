@@ -61,6 +61,21 @@ function PointsRow({ label, points }) {
 
 // ── Debate history ────────────────────────────────────────────────────────────
 
+function PointsBadge({ match }) {
+  if (match.status !== 'completed') return null;
+  if (match.points_earned == null) {
+    return <span className="text-[10px] font-semibold font-sans px-2 py-0.5 rounded-full bg-p-input text-p-gray border border-p-border">Awaiting rating</span>;
+  }
+  return (
+    <span
+      className="text-[10px] font-semibold font-sans px-2 py-0.5 rounded-full"
+      style={{ background: `${C.green}20`, color: C.green }}
+    >
+      +{match.points_earned} pts
+    </span>
+  );
+}
+
 function MatchRow({ match }) {
   const date = new Date(match.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   const dur  = match.duration_seconds ? `${Math.floor(match.duration_seconds / 60)}m ${match.duration_seconds % 60}s` : null;
@@ -88,6 +103,7 @@ function MatchRow({ match }) {
           </span>
         )}
         {match.status !== 'completed' && <span className="text-[10px] font-semibold font-sans px-2 py-0.5 rounded-full bg-p-input text-p-gray border border-p-border">{match.status}</span>}
+        <PointsBadge match={match} />
         {dur && <span className="text-[10px] text-p-gray font-sans">{dur}</span>}
         <span className="text-[10px] text-p-gray font-sans ml-auto">{date}</span>
       </div>
@@ -120,11 +136,14 @@ export function ProfilePage({ navigate, user, profile, onProfileUpdate }) {
   const [avatarError, setAvatarError]     = useState('');
 
   // ── Debate history
+  // staleTime: 0 — a debate that just ended (or a rating that just landed)
+  // never invalidates this cache, so a 60s staleTime could serve a list
+  // missing the conversation you just had if you'd opened Profile recently.
   const { data: matches = [], isLoading: matchesLoading } = useQuery({
     queryKey: ['matches', user?.id],
     queryFn:  () => fetch('/api/matches').then(r => r.json()),
     enabled:  !!user,
-    staleTime: 60_000,
+    staleTime: 0,
   });
 
   // ── Profile edit ──────────────────────────────────────────────────────────
