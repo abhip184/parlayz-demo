@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { TopNav } from '@/components/layout/TopNav';
 import { Sidebar } from '@/components/layout/Sidebar';
-import { C, stanceColor } from '@/lib/constants';
+import { C, stanceColor, MAX_QUEUE_WAIT_SECONDS } from '@/lib/constants';
 
 const POLL_INTERVAL_MS = 2000;
 
@@ -42,6 +42,7 @@ export function MatchmakingPage({
   const [dots, setDots] = useState('');
   const [statusMsg, setStatusMsg] = useState('Connecting to server');
   const [error, setError] = useState(null);
+  const [timedOut, setTimedOut] = useState(false);
   const isMobile = useIsMobile();
 
   // Always points at the *currently active* effect generation's mutable
@@ -72,7 +73,7 @@ export function MatchmakingPage({
   }, [navigate, statementId]);
 
   useEffect(() => {
-    const state = { stopped: false, matched: false, room: null, pollTimer: null, inFlightPoll: null };
+    const state = { stopped: false, matched: false, room: null, pollTimer: null, inFlightPoll: null, startedAt: Date.now() };
     stateRef.current = state;
 
     const dotsTimer = setInterval(() => setDots(d => d.length < 3 ? d + '.' : ''), 500);
@@ -104,6 +105,15 @@ export function MatchmakingPage({
 
     async function tick() {
       if (state.stopped) return;
+
+      if (Date.now() - state.startedAt > MAX_QUEUE_WAIT_SECONDS * 1000) {
+        state.stopped = true;
+        clearInterval(dotsTimer);
+        await leaveQueueRequest(statementId, state.inFlightPoll);
+        setTimedOut(true);
+        return;
+      }
+
       try {
         const result = await pollOnce();
         if (state.stopped) return;
@@ -210,7 +220,19 @@ export function MatchmakingPage({
         </div>
 
         {/* Status */}
-        {error ? (
+        {timedOut ? (
+          <div className="flex flex-col items-center gap-4 animate-fade-up">
+            <p className="text-p-gray-light text-sm font-sans m-0 text-center">
+              No opponent found within {Math.round(MAX_QUEUE_WAIT_SECONDS / 60)} minutes.
+            </p>
+            <button
+              onClick={() => safeNavigate('statements', { category })}
+              className="flex items-center justify-center font-sans font-semibold text-sm py-2.5 px-7 rounded-[10px] border-none cursor-pointer text-p-white bg-p-purple"
+            >
+              Go Back
+            </button>
+          </div>
+        ) : error ? (
           <div className="flex flex-col items-center gap-4 animate-fade-up">
             <p className="text-p-red text-sm font-sans m-0">{error}</p>
             <button

@@ -6,14 +6,11 @@ import { TopNav } from '@/components/layout/TopNav';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { Logo } from '@/components/layout/Logo';
 import { SpeakRipples } from '@/components/ui/SpeakRipples';
-import { C, FLOOR_MUTE_SECONDS, FLOOR_REQUEST_COOLDOWN_SECONDS, stanceColor } from '@/lib/constants';
+import { C, stanceColor } from '@/lib/constants';
 
 function fmt(s) {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
-
-const encoder = new TextEncoder();
-const decoder = new TextDecoder();
 
 // room.connect() can resolve slightly before the underlying WebRTC "engine"
 // is actually ready to publish — calling setMicrophoneEnabled immediately
@@ -33,11 +30,6 @@ async function enableMicWithRetry(room, attempts = 5, delayMs = 1000) {
   }
 }
 
-function sendData(room, msg) {
-  if (!room) return;
-  room.localParticipant.publishData(encoder.encode(JSON.stringify(msg)), { reliable: true }).catch(() => {});
-}
-
 export function DebateRoom({
   navigate, category, statement, stance, opponentStance,
   livekitRoom, opponentName, matchId, userId, onLeave,
@@ -49,8 +41,7 @@ export function DebateRoom({
   guestMode = false, guestToken = null, canConnect = true,
 }) {
   const [userMuted, setUserMuted]       = useState(false);
-  const [preStartMuted, setPreStartMuted] = useState(true); // forced-muted until both sides start the conversation
-  const [floorMuted, setFloorMuted]     = useState(false);
+  const [preStartMuted, setPreStartMuted] = useState(true); // forced-muted until the opponent has actually joined
   const [elapsed, setElapsed]           = useState(0);
   const [showEndConfirm, setShowEndConfirm] = useState(false);
   const [connected, setConnected]       = useState(false);
@@ -62,15 +53,12 @@ export function DebateRoom({
   const [opponentLeft, setOpponentLeft] = useState(false);
   const [localSpeakingSeconds, setLocalSpeakingSeconds]   = useState(0);
   const [remoteSpeakingSeconds, setRemoteSpeakingSeconds] = useState(0);
+  const [remoteConnected, setRemoteConnected] = useState(false); // opponent's audio is actually flowing
 
-  // 'waiting' until both sides click Start Conversation, then 'open_discussion'.
+  // 'waiting' until the opponent's audio connects, then 'open_discussion' —
+  // no explicit "Start" click, same as Teams/Meet: the call is just live the
+  // moment both sides are actually in the room.
   const [phase, setPhase]           = useState('waiting');
-  const [localReady, setLocalReady]   = useState(false);
-  const [remoteReady, setRemoteReady] = useState(false);
-
-  const [floorState, setFloorState]         = useState('idle'); // idle | cooldown
-  const [floorRemaining, setFloorRemaining] = useState(0);
-  const [floorNotice, setFloorNotice]       = useState(false); // I've been auto-muted by a floor grant
 
   const [connectState, setConnectState] = useState('idle'); // idle | sending | sent
   const [connectionError, setConnectionError] = useState(null);
@@ -86,9 +74,6 @@ export function DebateRoom({
   const localSpeakingSecondsRef  = useRef(0);
   const remoteSpeakingSecondsRef = useRef(0);
   const phaseRef          = useRef(phase);
-  const localReadyRef     = useRef(false);
-  const floorCooldownEndsAtRef = useRef(0);
-  const floorMuteTimeoutRef    = useRef(null);
   const unmountSafetyTimerRef  = useRef(null);
   const confirmResolverRef     = useRef(null);
   const isMobile = useIsMobile();
@@ -98,22 +83,22 @@ export function DebateRoom({
   useEffect(() => { localSpeakingRef.current = localSpeaking; }, [localSpeaking]);
   useEffect(() => { remoteSpeakingRef.current = remoteSpeaking; }, [remoteSpeaking]);
   useEffect(() => { phaseRef.current = phase; }, [phase]);
-  useEffect(() => { localReadyRef.current = localReady; }, [localReady]);
 
-  // Both sides ready -> conversation starts: flip phase, unmute, zero the
-  // elapsed timer so it measures the conversation itself, not time in room.
+  // Both sides actually connected -> conversation starts: flip phase, unmute,
+  // zero the elapsed timer so it measures the conversation itself, not time
+  // spent waiting in the room.
   useEffect(() => {
-    if (localReady && remoteReady && phaseRef.current !== 'open_discussion') {
+    if (connected && remoteConnected && phaseRef.current !== 'open_discussion') {
       elapsedRef.current = 0;
       setElapsed(0);
       setPhase('open_discussion');
       setPreStartMuted(false);
     }
-  }, [localReady, remoteReady]);
+  }, [connected, remoteConnected]);
 
   const displayOpponent = opponentName || 'Opponent';
 
-  // ── Confirmation modal — reused for End Call/Leave *and* for Home/Logout ──
+  // ── Confirmation modal — reused for End Call *and* for Home/Logout ──
   // attempts while the discussion is active (via Sidebar's beforeAction).
   const requestConfirmation = useCallback(() => {
     return new Promise((resolve) => {
@@ -179,7 +164,7 @@ export function DebateRoom({
       }
       resolver(true);
     } else {
-      performLeave(); // End Call / Leave button path
+      performLeave(); // End Call button path
     }
   }
 
@@ -208,15 +193,6 @@ export function DebateRoom({
         remoteSpeakingSecondsRef.current += 1;
         setRemoteSpeakingSeconds(remoteSpeakingSecondsRef.current);
       }
-
-      if (floorCooldownEndsAtRef.current) {
-        const remain = Math.max(0, Math.ceil((floorCooldownEndsAtRef.current - Date.now()) / 1000));
-        setFloorRemaining(remain);
-        if (remain <= 0) {
-          floorCooldownEndsAtRef.current = 0;
-          setFloorState('idle');
-        }
-      }
     }, 1000);
     return () => clearInterval(t);
   }, []);
@@ -235,7 +211,6 @@ export function DebateRoom({
     clearTimeout(unmountSafetyTimerRef.current);
     return () => {
       unmountSafetyTimerRef.current = setTimeout(() => {
-        clearTimeout(floorMuteTimeoutRef.current);
         if (!didDisconnectRef.current && livekitRoomRef.current) {
           didDisconnectRef.current = true;
           livekitRoomRef.current.disconnect().catch(() => {});
@@ -246,13 +221,13 @@ export function DebateRoom({
     };
   }, []);
 
-  // Apply the combined mic state (manual mute, pre-start forced mute,
-  // floor-grant mute) to the actual LiveKit track whenever any of them change.
+  // Apply the combined mic state (manual mute, pre-start forced mute) to the
+  // actual LiveKit track whenever either changes.
   useEffect(() => {
     if (!connected || !livekitRoomRef.current) return;
-    const enabled = !userMuted && !preStartMuted && !floorMuted;
+    const enabled = !userMuted && !preStartMuted;
     livekitRoomRef.current.localParticipant.setMicrophoneEnabled(enabled).catch(() => {});
-  }, [userMuted, preStartMuted, floorMuted, connected]);
+  }, [userMuted, preStartMuted, connected]);
 
   useEffect(() => {
     if (!livekitRoom) return;
@@ -280,7 +255,7 @@ export function DebateRoom({
         if (gen.cancelled) return;
 
         // Always acquire/publish the mic track first — the reactive effect
-        // below applies the correct pre-start/floor/manual-mute state as soon
+        // below applies the correct pre-start/manual-mute state as soon
         // as `connected` flips true, immediately after.
         await enableMicWithRetry(livekitRoom);
         if (gen.cancelled) return;
@@ -294,6 +269,7 @@ export function DebateRoom({
             document.body.appendChild(audioEl);
             audioElementsRef.current.push(audioEl);
             if (participant && pub?.isMuted) setRemoteMuted(true);
+            setRemoteConnected(true);
           }
         };
 
@@ -343,37 +319,6 @@ export function DebateRoom({
           setTimeout(() => performLeave(), 3000);
         };
 
-        function broadcastReady() {
-          sendData(livekitRoomRef.current, { t: 'ready' });
-        }
-
-        function handleFloorGrantReceived() {
-          setFloorNotice(true);
-          setFloorMuted(true);
-          clearTimeout(floorMuteTimeoutRef.current);
-          floorMuteTimeoutRef.current = setTimeout(() => {
-            setFloorMuted(false);
-            setFloorNotice(false);
-          }, FLOOR_MUTE_SECONDS * 1000);
-        }
-
-        const handleDataReceived = (payload, participant) => {
-          if (!isRemote(participant)) return;
-          let msg;
-          try { msg = JSON.parse(decoder.decode(payload)); } catch (_) { return; }
-          if (msg.t === 'ready') {
-            setRemoteReady(true);
-          } else if (msg.t === 'floor') {
-            handleFloorGrantReceived();
-          }
-        };
-
-        const handleParticipantConnected = () => {
-          // Late joiner / reconnect — if I already clicked Start, resend it so
-          // they pick up my ready state (they weren't listening when I first sent it).
-          if (localReadyRef.current) broadcastReady();
-        };
-
         on(RoomEvent.TrackSubscribed, handleTrackSubscribed);
         on(RoomEvent.TrackUnsubscribed, handleTrackUnsubscribed);
         on(RoomEvent.ActiveSpeakersChanged, handleActiveSpeakers);
@@ -381,8 +326,6 @@ export function DebateRoom({
         on(RoomEvent.TrackMuted, handleTrackMuted);
         on(RoomEvent.TrackUnmuted, handleTrackUnmuted);
         on(RoomEvent.ParticipantDisconnected, handleParticipantDisconnected);
-        on(RoomEvent.ParticipantConnected, handleParticipantConnected);
-        on(RoomEvent.DataReceived, handleDataReceived);
 
         livekitRoom.remoteParticipants.forEach(participant => {
           participant.trackPublications.forEach(pub => {
@@ -405,23 +348,9 @@ export function DebateRoom({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [livekitRoom]);
 
-  function handleStartConversation() {
-    if (localReady) return;
-    setLocalReady(true);
-    sendData(livekitRoomRef.current, { t: 'ready' });
-  }
-
   function toggleMute() {
-    if (preStartMuted || floorMuted) return; // not started yet / floor-muted — can't override
+    if (preStartMuted) return; // opponent hasn't joined yet — can't override
     setUserMuted(m => !m);
-  }
-
-  function handleRaiseHand() {
-    if (floorState !== 'idle') return;
-    sendData(livekitRoomRef.current, { t: 'floor', by: userId });
-    floorCooldownEndsAtRef.current = Date.now() + FLOOR_REQUEST_COOLDOWN_SECONDS * 1000;
-    setFloorState('cooldown');
-    setFloorRemaining(FLOOR_REQUEST_COOLDOWN_SECONDS);
   }
 
   async function handleConnect() {
@@ -439,26 +368,25 @@ export function DebateRoom({
     }
   }
 
-  const youMuted = userMuted || preStartMuted || floorMuted;
+  const youMuted = userMuted || preStartMuted;
   const isWaiting = phase !== 'open_discussion';
 
   function phaseLabel() {
     if (!isWaiting) return 'Open Discussion';
-    if (localReady && remoteReady) return 'Starting…';
-    return 'Waiting to Start';
+    return `Waiting for ${displayOpponent}…`;
   }
 
   const participants = [
     {
       label: 'You', name: 'You', stance, isMuted: youMuted, isYou: true,
       borderColor: C.purple, speaking: localSpeaking, level: localLevel,
-      isGone: false, speakingSeconds: localSpeakingSeconds, ready: localReady,
+      isGone: false, speakingSeconds: localSpeakingSeconds, ready: connected,
     },
     {
       label: 'Opponent', name: displayOpponent, stance: opponentStance ?? null,
       isMuted: remoteMuted, isYou: false, borderColor: opponentLeft ? C.grayDim : stanceColor(opponentStance),
       speaking: remoteSpeaking, level: remoteLevel, isGone: opponentLeft,
-      speakingSeconds: remoteSpeakingSeconds, ready: remoteReady,
+      speakingSeconds: remoteSpeakingSeconds, ready: remoteConnected,
     },
   ];
 
@@ -520,19 +448,6 @@ export function DebateRoom({
               Back to Categories
             </button>
           </div>
-        </div>
-      )}
-
-      {/* Floor-grant banner */}
-      {floorNotice && !opponentLeft && (
-        <div
-          className="fixed z-[300] flex items-center gap-2.5 px-5 py-3 rounded-[10px] animate-fade-up"
-          style={{ top: 72, left: '50%', transform: 'translateX(-50%)', background: '#1a140a', border: `1px solid ${C.purpleBorder}88`, boxShadow: `0 8px 32px rgba(0,0,0,0.6)` }}
-        >
-          <div className="w-2 h-2 rounded-full bg-p-purple shrink-0" />
-          <p className="text-p-white text-[13px] font-sans m-0">
-            {displayOpponent} has the floor — you're muted for a moment
-          </p>
         </div>
       )}
 
@@ -609,14 +524,6 @@ export function DebateRoom({
               >
                 {p.isGone ? '–' : p.name[0].toUpperCase()}
               </div>
-              {p.isYou && (
-                <div
-                  className="absolute right-[-20px] top-1/2 -translate-y-1/2 flex items-center justify-center w-10 h-10 rounded-full text-[11px] font-extrabold font-heading z-[5] border border-p-border"
-                  style={{ background: C.bgCard, color: C.grayLight }}
-                >
-                  VS
-                </div>
-              )}
             </div>
 
             {/* Footer */}
@@ -637,7 +544,7 @@ export function DebateRoom({
                   <div className="flex items-center gap-1.5">
                     <div className="w-[7px] h-[7px] rounded-full" style={{ background: p.ready ? C.green : C.grayDim }} />
                     <span className="text-[11px] font-semibold font-sans" style={{ color: p.ready ? C.green : C.grayLight }}>
-                      {p.ready ? 'Ready' : 'Waiting…'}
+                      {p.ready ? 'Connected' : 'Connecting…'}
                     </span>
                   </div>
                 )}
@@ -671,69 +578,27 @@ export function DebateRoom({
       >
         {!isMobile && (
           <div className="flex gap-2.5">
-            {isWaiting ? (
+            {!isWaiting && canConnect && (
               <button
-                onClick={handleStartConversation}
-                disabled={localReady}
-                className="flex items-center justify-center gap-1.5 font-sans font-semibold text-[13px] py-[9px] px-4 rounded-[10px] border-none cursor-pointer text-p-white disabled:cursor-not-allowed"
-                style={{ background: localReady ? `${C.purple}44` : C.purple }}
+                onClick={handleConnect}
+                disabled={connectState !== 'idle' || !matchId}
+                className="flex items-center justify-center gap-1.5 font-sans font-semibold text-[13px] py-[9px] px-4 rounded-[10px] cursor-pointer border disabled:cursor-not-allowed"
+                style={{
+                  background: connectState === 'sent' ? `${C.green}22` : C.bgInput,
+                  color:      connectState === 'sent' ? C.green : C.grayLight,
+                  borderColor: connectState === 'sent' ? C.green : C.border,
+                }}
               >
-                {localReady ? `Waiting for ${displayOpponent}…` : '▶ Start Conversation'}
+                {connectState === 'sent' ? '✓ Request Sent' : connectState === 'sending' ? 'Sending…' : '🤝 Connect'}
               </button>
-            ) : (
-              <>
-                <button
-                  onClick={handleRaiseHand}
-                  disabled={floorState !== 'idle'}
-                  className="flex items-center justify-center gap-1.5 font-sans font-semibold text-[13px] py-[9px] px-4 rounded-[10px] border-none cursor-pointer text-p-white disabled:cursor-not-allowed"
-                  style={{ background: floorState !== 'idle' ? `${C.purple}44` : C.purple }}
-                >
-                  ✋ {floorState === 'cooldown' ? `Available in ${fmt(floorRemaining)}` : 'Raise Hand'}
-                </button>
-                {canConnect && (
-                  <button
-                    onClick={handleConnect}
-                    disabled={connectState !== 'idle' || !matchId}
-                    className="flex items-center justify-center gap-1.5 font-sans font-semibold text-[13px] py-[9px] px-4 rounded-[10px] cursor-pointer border disabled:cursor-not-allowed"
-                    style={{
-                      background: connectState === 'sent' ? `${C.green}22` : C.bgInput,
-                      color:      connectState === 'sent' ? C.green : C.grayLight,
-                      borderColor: connectState === 'sent' ? C.green : C.border,
-                    }}
-                  >
-                    {connectState === 'sent' ? '✓ Request Sent' : connectState === 'sending' ? 'Sending…' : '🤝 Connect'}
-                  </button>
-                )}
-              </>
             )}
           </div>
         )}
 
         <div className="flex gap-2 flex-wrap justify-center">
-          {isMobile && (
-            isWaiting ? (
-              <button
-                onClick={handleStartConversation}
-                disabled={localReady}
-                className="flex items-center justify-center gap-1 font-sans font-semibold text-[12px] py-[9px] px-3.5 rounded-[10px] border-none cursor-pointer text-p-white disabled:cursor-not-allowed"
-                style={{ background: localReady ? `${C.purple}44` : C.purple }}
-              >
-                {localReady ? 'Waiting…' : '▶ Start'}
-              </button>
-            ) : (
-              <button
-                onClick={handleRaiseHand}
-                disabled={floorState !== 'idle'}
-                className="flex items-center justify-center gap-1 font-sans font-semibold text-[12px] py-[9px] px-3.5 rounded-[10px] border-none cursor-pointer text-p-white disabled:cursor-not-allowed"
-                style={{ background: floorState !== 'idle' ? `${C.purple}44` : C.purple }}
-              >
-                ✋ {floorState === 'cooldown' ? fmt(floorRemaining) : 'Raise'}
-              </button>
-            )
-          )}
           <button
             onClick={toggleMute}
-            disabled={preStartMuted || floorMuted}
+            disabled={preStartMuted}
             className="flex items-center justify-center font-sans font-semibold rounded-[10px] border cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
             style={{
               padding:     isMobile ? '9px 14px' : '9px 14px',
@@ -761,15 +626,6 @@ export function DebateRoom({
           >
             ✕ End Call
           </button>
-          {!isMobile && (
-            <button
-              onClick={() => { confirmResolverRef.current = null; setShowEndConfirm(true); }}
-              className="flex items-center justify-center font-sans font-semibold text-[13px] py-[9px] px-4 rounded-[10px] cursor-pointer border"
-              style={{ background: `${C.purple}22`, color: C.purpleLight, borderColor: C.purpleBorder }}
-            >
-              ↩ Leave
-            </button>
-          )}
         </div>
       </div>
 
